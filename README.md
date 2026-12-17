@@ -56,7 +56,6 @@ On Mogon, `bash mogon/submit.sh` does all of this and checks the result ([runboo
 
 - `attention-norm_debug/` and `runs/`: features, cross-validation results and figures. They are kept locally and on Mogon.
 - The snapshot of CRITT tables (TPR-DB, about 290 MB), which is needed for the extraction and for part-of-speech matching. It is not public and not part of the authors' repository, so it is not distributed here.
-- The V10 features of the 12-07 version (`lim_debug_patched_20261207/runs/V10`). Only the diagnostics and the comparison with that version need them.
 - Report files with rows of single CRITT sessions (listed in the report's README).
 
 ## Changing the code
