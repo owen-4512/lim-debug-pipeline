@@ -1,0 +1,4 @@
+pipeline	sample	planned	eligible	primary_positive_BH	source_positive_BH	notebook_decision	joint_positive_BH	primary_positive_Holm	joint_positive_Holm
+AUTHOR	paired	530	509	226	105	269	218	0	0
+DEBUG	paired	742	742	124	124	124	139	37	0
+DEBUG	full	742	742	148	148	148	156	53	0
