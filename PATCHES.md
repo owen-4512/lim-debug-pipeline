@@ -1,203 +1,205 @@
-# Lim et al. (2024) 最小补丁流水线：补丁说明
+# Minimal-patch pipeline for Lim et al. (2024): patch notes
 
-## 0. 2026-12-09 版的变化（相对 `lim_debug_patched_20261207`）
+<p align="right"><kbd><b>English</b></kbd> <a href="PATCHES.zh.md"><kbd>中文</kbd></a></p>
 
-只加两处修正，其余补丁、文件和哈希不变。运行方式见 `mogon/RUNBOOK.md`。
+## 0. What changed in the 2026-12-09 version (relative to `lim_debug_patched_20261207`)
 
-**E11：zh/ja 不加人工词界标记**（`build_src_debug.py`，差异见 `patches/extraction_v10_to_v11_E11.diff`）
+Only two corrections were added. All other patches, files and hashes are unchanged. See [mogon/RUNBOOK.md](mogon/RUNBOOK.md) for how to run it.
 
-- 作者原码 `data_util.py` 的 `tokenize_sequence` 对每个 CRITT 词单独调用 NLLB 分词器，每个词前都会加 `▁`。中文、日文书写时不加空格，所以这是人工的词界。
-- E11 对 zh/ja 仍然逐词编码，作者的词对齐（`get_rel_ids`）不变；但第一个词之后的词用关闭 Metaspace 前缀的分词器编码（`nospace_encoder`），只有句首词保留 `▁`，与整句输入一致。
-- mGPT（E10 的带空格输入）：zh/ja 不加空格。
-- WT：zh/ja 文本里没有词界标记，可移位的边界不存在，所以 zh/ja 的 WT 等于原始子词求和（`WTScorer.score(..., spaced=False)`）。这样也就不涉及 EOS：zh/ja 的 `*_eos` 列等于原始和。
-- `nmt_attention.py --only_tgt_langs zh ja` 只提取 zh/ja 会话；`splice_extraction.py` 把这些行按位置换进 V10，得到 V11。其他行由同一代码、同一批次生成，不受 E11 影响，闸门逐列核对。
-- 本地验证（`tests/test_e11.py`，transformers 4.57 与 5.9 都通过）：Translog 中 2983 个 zh 句、2868 个 ja 句，第一个词之后不再有词首 `▁`，没有词分不到子词；NLLB 子词数 zh 117,529 → 85,524，ja 112,369 → 85,999；da、de 的编码不变。
-- 仍然保留的差异：子词边界被迫落在 CRITT 词边界上（例如 ja 的 `こと|に` 不会合成 `ことに`）。与整句自然编码完全相同的句子，zh 约 36%，ja 约 4%。CRITT 词内的真实空格（例如 `マイル x`）保留其 `▁`。
+**E11: no artificial word boundaries in zh/ja** (`build_src_debug.py`, diff in `patches/extraction_v10_to_v11_E11.diff`)
 
-- paired 样本（2026-12-10 修正）：`tgt_token_ids` 是 paired 匹配用的身份列之一，E11 改了它，因此 V11 不能直接与发表的 TSV 匹配。`make_paired_reference.py` 按 V10 的行身份判断归属，写成 V11 身份的清单（`runs/V11_paired_reference/`）。修正前的 DEBUG/paired（636 项）作废。
+- In the authors' `data_util.py`, `tokenize_sequence` calls the NLLB tokenizer separately for each CRITT word, which puts a `▁` before every word. Chinese and Japanese are written without spaces, so these word boundaries are artificial.
+- E11 still encodes zh/ja word by word, and the authors' word alignment (`get_rel_ids`) is unchanged. But words after the first are encoded with a tokenizer whose Metaspace prefix is switched off (`nospace_encoder`). Only the sentence-initial word keeps its `▁`, as it would if the whole sentence were the input.
+- mGPT (input with spaces, see E10): no spaces are added for zh/ja.
+- WT: zh/ja text contains no word-boundary markers, so there is no boundary to move. The WT value for zh/ja therefore equals the raw subword sum (`WTScorer.score(..., spaced=False)`). EOS plays no role either: the `*_eos` columns for zh/ja equal the raw sum.
+- `nmt_attention.py --only_tgt_langs zh ja` extracts only the zh/ja sessions. `splice_extraction.py` puts these rows into V10 by position, which gives V11. The other rows come from the same code and the same batches and are not affected by E11; the gate checks this column by column.
+- Local checks (`tests/test_e11.py`, passing with transformers 4.57 and 5.9): in the 2,983 zh and 2,868 ja sentences of the Translog data, no word after the first starts with `▁`, and every word gets at least one subword. The number of NLLB subwords falls from 117,529 to 85,524 for zh and from 112,369 to 85,999 for ja. The encoding of da and de is unchanged.
+- A difference that remains: subword boundaries are forced to fall on CRITT word boundaries (for example, ja `こと|に` is not merged into `ことに`). About 36% of the zh sentences and 4% of the ja sentences are encoded exactly as the whole sentence would be. Real spaces inside a CRITT word (for example `マイル x`) keep their `▁`.
 
-**N3：合并口径的语向筛选**（`build_notebooks.py`，cell 40、41、54、55）
+- Paired sample (corrected 2026-12-10): `tgt_token_ids` is one of the identity columns used to match the paired sample. E11 changes it, so V11 cannot be matched directly with the published TSV. `make_paired_reference.py` decides membership by the V10 row identity and writes the list with V11 identities (`runs/V11_paired_reference/`). The DEBUG/paired run made before this correction (636 comparisons) is void.
 
-- 原做法（12-07 版）：语向固定为论文的四个。
-- 新做法：作者的逐折规则（每折测试行 > 100、训练行 > 500）照常运行并打印；实际采用合并口径：同样的行过滤下，十折测试行合计 > 10 × 100，且每折训练行 > 500。理由是源句组检验本来就合并十折。
-- 在 V10 上（paired 与 full 相同），count_thresh 的 6 个候选语向全部通过：da-en、en-da、en-de、en-es、en-hi、en-zh。作者的四个语向只是其原分折下的结果。比较数从 530 变为 742（7 个范围 × 106），BH 和 Holm 在 742 项上做。
-- da-en 有两折没有测试行（fold 2、6）。`linear_regression` 遇到空测试集时不再调用 `predict`，这一折不贡献得分（cell 41）。
-- buggy notebook 不变（哈希仍为 `e6d8e5d9…`）。
+**N3: pooled screening of language pairs** (`build_notebooks.py`, cells 40, 41, 54, 55)
 
-本目录在作者原文件上打最小补丁，得到两套可运行的流水线：
+- Before (12-07 version): the language pairs were fixed to the four in the paper.
+- Now: the authors' per-fold rule (more than 100 test rows and more than 500 training rows in every fold) still runs and is printed, but a pooled criterion is applied. With the same row filters, a pair needs more than 10 × 100 test rows over the ten folds together, and more than 500 training rows in every fold. The reason is that the source-sentence group test pools the ten folds anyway.
+- On V10 (same result for paired and full), all 6 candidate pairs that reach count_thresh pass: da-en, en-da, en-de, en-es, en-hi, en-zh. The authors' four pairs are only the outcome under their original folds. The number of comparisons rises from 530 to 742 (7 scopes × 106), and BH and Holm are applied over all 742.
+- da-en has no test rows in two folds (folds 2 and 6). `linear_regression` no longer calls `predict` on an empty test set; such a fold contributes no scores (cell 41).
+- The buggy notebook is unchanged (its hash is still `e6d8e5d9…`).
 
-- **有 bug 版（AUTHOR）**：作者的原特征、作者的 notebook，只加执行补丁 N0 和 N11。
-- **无 bug 版（DEBUG）**：提取层加 E1–E10，notebook 加 N0–N11。
+This directory applies minimal patches to the authors' original files and produces two runnable pipelines:
 
-此外还有两条辅助路径：
+- **Version with the bugs (AUTHOR)**: the authors' original features and notebook, with only the execution patches N0 and N11.
+- **Version without the bugs (DEBUG)**: E1–E11 in the extraction and N0–N11 in the notebook.
 
-- **mGPT EOS 敏感性路径（DEBUG-EOS）**：mGPT 的 WT 词界集合加入 EOS，其余与 DEBUG 相同。
-- **交叉核验（XCHECK-V09）**：debug notebook 在 V09 特征上运行，与独立实现 `lim_final.py` 的 DEBUG 结果对比。
+There are also two auxiliary paths. They were run only in the 12-07 version and are not rerun here:
 
-所有补丁都由脚本生成，不手改：
+- **mGPT EOS sensitivity path (DEBUG-EOS)**: EOS is added to mGPT's WT word-boundary set; everything else is as in DEBUG.
+- **Cross-check (XCHECK-V09)**: the debug notebook runs on the V09 features and is compared with the DEBUG results of the independent implementation `lim_final.py`.
 
-- 每处替换都必须恰好匹配一次，否则构建中止。
-- 构建前先核对源文件的哈希。
+All patches are generated by scripts, never by hand:
 
-## 1. 文件
+- Every replacement must match exactly once, or the build stops.
+- The hashes of the source files are checked before the build.
 
-| 路径 | 内容 |
+## 1. Files
+
+| Path | Content |
 |---|---|
-| `author/author_src/` | 作者原提取代码，从 `lim_author_snapshot_mogon_20261118.tar.gz` 解出，未改动 |
-| `author/result-analysis.ipynb` | 作者原 notebook（sha256 `c0282350…`） |
-| `author/train_util.py`, `author/data/translog.json` | 作者原文件 |
-| `src_v08/` | 冻结的 V08 提取代码（E1–E8 已在其中），三个粒度的副本相同 |
-| `build_src_debug.py` → `src_debug/` | 在 V08 上补 E2（新增部分）、E9、E10 |
-| `build_notebooks.py` → `notebooks/result-analysis.{buggy,debug}.ipynb` | notebook 补丁 |
-| `patches/extraction_author_to_debug.diff` | 作者原码到 `src_debug` 的全部提取层改动（E1–E10） |
-| `patches/extraction_v08_to_debug.diff` | V08 到 `src_debug` 的改动（E2 新增部分、E9、E10） |
-| `patches/notebook_{buggy,debug}.diff` | 两个 notebook 相对作者原 notebook 的改动 |
-| `run_notebook.py` | 按依赖顺序执行 notebook 单元：CV 模式执行单个任务，summary 模式做汇总 |
-| `check_extraction.py` | V10 对 V09 的回归闸门 |
-| `compare_runs.py` | 有 bug 与无 bug 对比、EOS 敏感性、与 `lim_final` 交叉核验 |
-| `tests/` | 本地测试（见第 5 节） |
-| `mogon/` | Slurm 作业与运行手册（`mogon/RUNBOOK.md`） |
+| `author/author_src/` | The authors' original extraction code, unpacked from `lim_author_snapshot_mogon_20261118.tar.gz`, unchanged |
+| `author/result-analysis.ipynb` | The authors' original notebook (sha256 `c0282350…`) |
+| `author/train_util.py`, `author/data/translog.json` | The authors' original files |
+| `src_v08/` | Frozen V08 extraction code (already contains E1–E8); the copies for the three grains are identical |
+| `build_src_debug.py` → `src_debug/` | Adds E2 (the new part), E9, E10 and E11 to V08 |
+| `build_notebooks.py` → `notebooks/result-analysis.{buggy,debug}.ipynb` | Notebook patches |
+| `patches/extraction_author_to_debug.diff` | All extraction changes from the authors' code to `src_debug` (E1–E11) |
+| `patches/extraction_v08_to_debug.diff` | Changes from V08 to `src_debug` (the new part of E2, E9, E10, E11) |
+| `patches/notebook_{buggy,debug}.diff` | Changes in the two notebooks relative to the authors' notebook |
+| `run_notebook.py` | Executes the notebook cells in dependency order: CV mode runs a single task, summary mode aggregates |
+| `check_extraction.py` | Regression gate: V11 against V10 in this version (V10 against V09 in the 12-07 version) |
+| `compare_runs.py` | Comparison of the versions with and without the bugs, EOS sensitivity, cross-check against `lim_final` |
+| `tests/` | Local tests (see section 5) |
+| `mogon/` | Slurm jobs and the runbook (`mogon/RUNBOOK.md`) |
 
-## 2. 提取层补丁 E1–E10
+## 2. Extraction patches E1–E10 (E11: see section 0)
 
-E1–E8 是 V08 已经冻结的修复，`src_v08/` 与 `final_debug_20261203_SsnDzG0J/code/final_source/` 逐字节相同。`build_src_debug.py` 在 V08 之上只加下面带 ★ 的部分。
+E1–E8 are fixes that were already frozen in V08; `src_v08/` is byte-identical to `final_debug_20261203_SsnDzG0J/code/final_source/`. On top of V08, `build_src_debug.py` adds only the parts marked ★ below.
 
-| 补丁 | 登记表措施 | 改动 |
+| Patch | Register item | Change |
 |---|---|---|
-| E1 | 19 提取兼容 | `.logit` → `.logits` |
-| E2 | 19 提取兼容 | 从本地路径加载模型，补上语言码映射。★ 收到 `--max` 时报错退出：该参数被接受但从未实现，去掉它不改变输出 |
-| E3 | 10 会话筛选 | 排除条件的 `and` → `or`（必须 study 和 session 都匹配才排除） |
-| E4 | 13 零句段索引 | 过滤 `STseg=0` 或 `TTseg=0` 的行 |
-| E5 | 9 因果 surprisal | `prefix_lm`：BOS 加右移一位的输入，mask 同步右移，`xmi` 随之重算 |
-| E6 | 12 交叉注意力 padding | 传入目标 query mask，只保留正文 query |
-| E7 | 14 源侧 context | 去掉语言标记位置 |
-| E8 | 11 目标侧位置 | `read_ids = tgt_ids + 1`，正文 key 取 `2…last+1`；y2cont 的上文为空时保留 NaN |
-| ★ E9 | 8 目标句标签 | `data_util.py` 约第 409 行：`get_sentence_label_value(tgt_sent_id, label, source=False)`，目标句标签改从 TTseg 行读取 |
-| ★ E10 | 7 WT 解码 | 见下 |
+| E1 | 19 Extraction compatibility | `.logit` → `.logits` |
+| E2 | 19 Extraction compatibility | Loads the models from a local path and adds the missing language-code mapping. ★ Stops with an error when `--max` is given: the argument was accepted but never implemented, so removing it does not change the output |
+| E3 | 10 Session filter | `and` → `or` in the exclusion condition (a session is excluded only if both study and session match) |
+| E4 | 13 Zero segment index | Filters out rows with `STseg=0` or `TTseg=0` |
+| E5 | 9 Causal surprisal | `prefix_lm`: BOS plus the input shifted right by one; the mask is shifted with it, and `xmi` is recomputed accordingly |
+| E6 | 12 Cross-attention padding | Passes the target query mask, so that only queries in the text itself are kept |
+| E7 | 14 Source-side context | Removes the language-tag position |
+| E8 | 11 Target-side positions | `read_ids = tgt_ids + 1`; text keys are taken from `2…last+1`; NaN is kept when y2cont has no preceding context |
+| ★ E9 | 8 Target-sentence labels | `data_util.py`, around line 409: `get_sentence_label_value(tgt_sent_id, label, source=False)`, so target-sentence labels are read from the TTseg rows |
+| ★ E10 | 7 WT decoding | See below |
 
-**E10：whitespace-trailing（WT）词 surprisal。** 定义为：
+**E10: whitespace-trailing (WT) word surprisal.** It is defined as:
 
-WT = raw − cost(词前边界) + cost(词后边界)
+WT = raw − cost(boundary before the word) + cost(boundary after the word)
 
-其中边界的代价是在该位置上落到“词界集合”的负对数概率。具体改动：
+The cost of a boundary is the negative log probability of landing in the "word-boundary set" at that position. In detail:
 
-- `WTScorer` 从项目的 `nmt_attention_wt.py` 移植过来。`WTDataset` 改写 `get_rel_ids`，在子词下标之外同时返回词边界。
-- NLLB 的词界集合是 `▁` 开头的子词加 EOS。
-- mGPT 的词界集合是 `Ġ` 开头的子词。mGPT 的输入改为带空格：第一个词之后的每个词都写成 `" " + word`。
-- `prefix_lm` 改为 BOS 加全部 id，使 `logits[L]` 能给出最后一个 token 之后的预测。
-- 主列 `xent`、`src_surp`、`tgt_surp`、`xmi` 改为 WT 值，归一化方式不变。
-- 新增 7 列：
-  - `xent_raw`、`xmi_raw`、`src_surp_raw`、`tgt_surp_raw`：原子词求和值，供回归检验；
-  - `xmi_eos`、`src_surp_eos`、`tgt_surp_eos`：mGPT 词界集合加入 EOS 的版本，供敏感性路径使用。
-- 输出从 32 列变为 39 列。
+- `WTScorer` is ported from the project's `nmt_attention_wt.py`. `WTDataset` overrides `get_rel_ids` to return the word boundaries along with the subword indices.
+- NLLB's word-boundary set consists of the subwords starting with `▁`, plus EOS.
+- mGPT's word-boundary set consists of the subwords starting with `Ġ`. The mGPT input now contains spaces: every word after the first is written as `" " + word`.
+- `prefix_lm` now feeds BOS plus all ids, so that `logits[L]` gives the prediction after the last token.
+- The main columns `xent`, `src_surp`, `tgt_surp` and `xmi` now hold WT values. The normalisation is unchanged.
+- 7 new columns:
+  - `xent_raw`, `xmi_raw`, `src_surp_raw`, `tgt_surp_raw`: the original subword sums, for the regression check;
+  - `xmi_eos`, `src_surp_eos`, `tgt_surp_eos`: the version with EOS in mGPT's word-boundary set, for the sensitivity path.
+- The output grows from 32 to 39 columns.
 
-**回归闸门**（`check_extraction.py`，V10 对 V09）：
+**Regression gate of the 12-07 version** (that version's `check_extraction.py`, V10 against V09; for the V11 against V10 gate of this version, see section 2 of the runbook):
 
-- 必须一致：行身份与顺序、5 个行为标签、`src_posq`/`tgt_posq`、11 个注意力列（rtol 1e-5）、`xent_raw` 与 V09 的 `xent`。
-- 只报告、不卡关：WT 列与 raw 列的差和相关、mGPT 在带空格输入上的 raw 值与 V09 的相关、NaN 数。
-- E9 在 token-segment、segment-token、sentence-sentence 三个粒度上不起作用，所以闸门要求标签不变。
+- Must match: row identity and order, the 5 behavioural labels, `src_posq`/`tgt_posq`, the 11 attention columns (rtol 1e-5), and `xent_raw` against V09's `xent`.
+- Reported only, not gated: differences and correlations between the WT and raw columns, the correlation of mGPT's raw values on the spaced input with V09, and the number of NaN values.
+- E9 has no effect at the three grains token-segment, segment-token and sentence-sentence, so the gate requires unchanged labels.
 
-## 3. notebook 补丁 N0–N11
+## 3. Notebook patches N0–N11
 
-两个 notebook 都由 `build_notebooks.py` 从作者原 notebook 生成：
+`build_notebooks.py` generates both notebooks from the authors' original notebook:
 
-- buggy 版 26 处补丁，sha256 `e6d8e5d9…`；
-- debug 版 82 处补丁，sha256 `cc36daac…`（2026-12-08 修正后；修正前为 `2ae7ca6e…`）。
+- the buggy version has 26 patches, sha256 `e6d8e5d9…`;
+- the debug version has 83 patches, sha256 `8d47d99e…` (82 patches and `cc36daac…` in the 12-07 version).
 
-两版都在末尾追加 cell 54（N7；buggy 版里只是注释）和 cell 55（N0 导出 `comparisons.tsv`，断言 530 行）。
+Both versions get two extra cells at the end: cell 54 (N7; only a comment in the buggy version) and cell 55 (N0 exports `comparisons.tsv` and asserts the number of rows: 530 in the buggy version; 106 per scope, 742 in total, in the debug version).
 
-| 补丁 | 版本 | 登记表措施 | 位置（cell） | 改动 |
+| Patch | Version | Register item | Cells | Change |
 |---|---|---|---|---|
-| N0 | 两版 | 19 运行核验 | 0, 7, 10, 14, 15, 16, 17, 21, 33, 41–44；新增 55 | 见下 |
-| N11 | 两版 | 17 词性匹配 | 49 | 见下 |
-| N1 | debug | 2 缺失值与匹配参照 | 0, 16–18, 41–44 | 见下 |
-| N2 | debug | 1 源句分组 | 0, 11, 12 | 源句 ID 改为“源语言 + 完整源句 token 序列”（`canonical_src_seq_id`） |
-| N3 | debug | 1 十折覆盖 | 11, 12, 40 | 对排序后的规范 ID 做置换，floor 分折改为 `np.array_split`。语向范围固定为四个，见下 |
-| N4 | debug | 4 收敛与推断资格 | 10 | `lim_fit_mixed`：L-BFGS 失败或未收敛时依次试 BFGS、Powell；只有收敛、有限、信息矩阵正定的拟合才算可用 |
-| N5 | debug | 3 混合模型留出打分 | 15 | 均值改为固定效应加训练得到的 BLUP；未见过的语向或译者，把对应随机截距的方差加进逐行方差 |
-| N6 | debug | 5 源句级检验 | 15, 28, 29, 41, 45 | 行级置换检验改为源句组符号检验（19,999 次，seed 44，加一校正） |
-| N7 | debug | 6 多重比较 | 新增 54 | 见下 |
-| N8 | debug | 15 图 2–4 区间 | 24, 26, 46 | 行级 bootstrap 改为源句组 bootstrap（`errorbar=None` 加 `lim_intervals`） |
-| N9 | debug | 18 图 5 误差线 | 33 | 见下 |
-| N10 | debug | 16 图 6b 分配 | 49–52 | 分组键加入 `tgt_segid`；先算分母，再筛选词性 |
-| E10 路径 | debug | 7（敏感性） | 0 | `LIM_MGPT_EOS=1` 时，`src_surp`、`tgt_surp`、`xmi` 改用 `_eos` 列 |
+| N0 | both | 19 Execution check | 0, 7, 10, 14, 15, 16, 17, 21, 33, 41–44; new: 55 | See below |
+| N11 | both | 17 Part-of-speech matching | 49 | See below |
+| N1 | debug | 2 Missing values and matched references | 0, 16–18, 41–44 | See below |
+| N2 | debug | 1 Source-sentence groups | 0, 11, 12 | The source-sentence ID is now "source language + full token sequence of the source sentence" (`canonical_src_seq_id`) |
+| N3 | debug | 1 Coverage of the ten folds | 11, 12, 40 | Permutes the sorted canonical IDs, and replaces the floor split with `np.array_split`. Language pairs are screened with the pooled criterion, see section 0 |
+| N4 | debug | 4 Convergence and eligibility for inference | 10 | `lim_fit_mixed`: when L-BFGS fails or does not converge, BFGS and then Powell are tried. A fit is usable only if it converged, is finite and has a positive definite information matrix |
+| N5 | debug | 3 Held-out scoring of mixed models | 15 | The mean is now the fixed effects plus the BLUPs from training. For unseen language pairs or translators, the variance of the corresponding random intercept is added to the row variance |
+| N6 | debug | 5 Source-sentence test | 15, 28, 29, 41, 45 | Replaces the row-level permutation test with a sign-flip test over source-sentence groups (19,999 draws, seed 44, add-one correction) |
+| N7 | debug | 6 Multiple comparisons | new: 54 | See below |
+| N8 | debug | 15 Intervals in Figures 2–4 | 24, 26, 46 | Replaces the row-level bootstrap with a bootstrap over source-sentence groups (`errorbar=None` plus `lim_intervals`) |
+| N9 | debug | 18 Error bars in Figure 5 | 33 | See below |
+| N10 | debug | 16 Allocation in Figure 6b | 49–52 | Adds `tgt_segid` to the grouping key; computes the denominator first and filters by part of speech afterwards |
+| E10 path | debug | 7 (sensitivity) | 0 | With `LIM_MGPT_EOS=1`, `src_surp`, `tgt_surp` and `xmi` use the `_eos` columns |
 
-**N0** 在两版中做的改动：
+**N0** makes these changes in both versions:
 
-- 不读作者的 pkl，重新运行交叉验证。
-- 每个任务的结果单独保存，任务定义为 结果集 × case × fold，共 240 个。
-- summary 读回并合并这些结果。
-- 记录收敛状态。
-- 补上未定义的 `sem_coef` 和缺失的 `Patch` import，以便执行。
+- It does not read the authors' pkl files but reruns the cross-validation.
+- Each task's result is saved separately. A task is result set × case × fold, 240 in total.
+- The summary reads these results back and merges them.
+- It records convergence.
+- It adds the undefined `sem_coef` and the missing `Patch` import, so that the notebook can run.
 
-**N11** 两版都打。作者读取的外部 XML（`TPR-DB/multiLing-src`）不可得，两版都改为从 CRITT ST 表读 UPoS。buggy 版保留作者原来的做法：丢弃没有词性的行。debug 版改为在 N10 中处理这些行。
+**N11** is applied to both versions. The external XML files the authors read (`TPR-DB/multiLing-src`) are not available, so both versions read UPoS from the CRITT ST tables instead. The buggy version keeps the authors' treatment and drops rows without a part of speech. The debug version handles these rows in N10.
 
-**N1** 的改动：
+**N1** makes these changes:
 
-- 删除 `y_ent` 的 `fillna(0)`。
-- 参照模型（control 和 surp-control）改为在特征模型的有限值行上重新拟合，并在同一批测试行上打分。
-- 组合模型对 control 的增益不再借用 `all_results` 里的 control 拟合，而是用同一批行上的 `test_llh_delta_base`。
-- 每个增益携带的收敛标志，来自它背后的那几次拟合。
+- It removes `fillna(0)` for `y_ent`.
+- The reference models (control and surp-control) are refitted on the rows where the feature model has finite values, and scored on the same test rows.
+- The gain of a combined model over control no longer borrows the control fit in `all_results`, but uses `test_llh_delta_base` on the same rows.
+- The convergence flag attached to each gain comes from the fits behind that gain.
 
-**N3 的语向范围（12-07 版的做法；2026-12-09 版已改为合并口径，见第 0 节）。** 作者在 cell 40 的筛选决定哪些语向做单独的 OLS 分析：只要某一折的测试行 ≤100（或训练行 ≤500），该语向的单独分析就整个跳过。
+**The language pairs in N3 (as done in the 12-07 version; replaced by the pooled criterion in the 2026-12-09 version, see section 0).** The authors' filter in cell 40 decides which language pairs get a separate OLS analysis: if any single fold has ≤100 test rows (or ≤500 training rows), the separate analysis of that pair is skipped entirely.
 
-- 这个筛选只决定是否做某个语向的单独分析，不删除任何数据行。被跳过语向的行仍在 all 范围的混合模型里。
-- 在作者原来的分折下（`src_seq_id` 分组，floor 分折，有 bug），四个语向 en-da、en-de、en-hi、en-zh 全部通过，与论文一致。buggy 版冒烟测试复现了这一点。
-- 改成完整十折（规范源句 ID，281 句用 `array_split` 分成十折）后，结果变了：
-  - en-de 的源句较少，有一折只分到 82 个测试行，在 paired 和 full 下都被跳过；
-  - paired 样本下，en-da 有一折只有 10 个测试行，也被跳过。
-- 如果照筛选执行，比较数会从 530 降到 318，无法与有 bug 版和 `lim_final` 对照。
-- 处理方式：
-  - debug 版仍然运行筛选，并打印通过的语向（`language pairs passing the filter on these folds`）；
-  - 语向范围固定为作者分折下选出的四个，与论文和 `lim_final` 相同；
-  - 测试行少的折照常参与交叉验证；
-  - buggy 版不改。
-- 代价：这几折的留出估计噪声较大。显著性检验按源句组合并十折，所以单折测试行少的影响有限。报告中应写明。
+- This filter only decides whether a pair gets a separate analysis. It removes no data: the rows of skipped pairs remain in the mixed models of the all scope.
+- Under the authors' original folds (grouped by `src_seq_id`, floor split, with the bug), the four pairs en-da, en-de, en-hi and en-zh all pass, as in the paper. The smoke test of the buggy version reproduced this.
+- With ten complete folds (canonical source-sentence IDs, 281 sentences split into ten folds with `array_split`), the outcome changes:
+  - en-de has fewer source sentences; one fold gets only 82 test rows, so the pair is skipped in both paired and full;
+  - in the paired sample, en-da has one fold with only 10 test rows and is skipped as well.
+- Applying the filter would reduce the number of comparisons from 530 to 318, and the results could no longer be set against the buggy version and `lim_final`.
+- Solution:
+  - the debug version still runs the filter and prints the pairs that pass (`language pairs passing the filter on these folds`);
+  - the language pairs are fixed to the four selected under the authors' folds, as in the paper and in `lim_final`;
+  - folds with few test rows take part in the cross-validation as usual;
+  - the buggy version is not changed.
+- Cost: the held-out estimates of these folds are noisier. The significance test pools the ten folds by source-sentence group, so a small test set in a single fold has limited influence. The report should state this.
 
-**N7** 对 530 项比较做 BH 和 Holm 校正：
+**N7** applies BH and Holm corrections over all planned comparisons (742 in this version, 530 in the 12-07 version):
 
-- 不具推断资格的比较，p 设为 1。
-- 只有“具资格且均值 > 0”的比较，`.pvalue` 才取 q 值，其余设为 1。
+- Comparisons that are not eligible for inference get p = 1.
+- `.pvalue` holds the q value only for comparisons that are eligible and have a mean > 0. For all others it is 1.
 
-**N9**：图 5 的误差线改为折间标准差，并按 `mean_coef` 的特征顺序对齐。作者的 `ci_coef` 按字母顺序排列：它按 std(ft_idx) 排序，而 std(ft_idx) 恒为 0。
+**N9**: the error bars in Figure 5 now show the standard deviation across folds, aligned with the feature order of `mean_coef`. The authors' `ci_coef` is in alphabetical order: it is sorted by std(ft_idx), which is always 0.
 
-## 4. 未打补丁、在报告中写明的项
+## 4. Not patched, to be stated in the report
 
-- ~~zh/ja 的 NLLB 逐词编码带人工 `▁`~~：2026-12-09 版已由 E11 修正（见第 0 节）。
-- 交叉注意力用“预测该词时”的 query，自注意力用“读入该词后”的 query。这是定义选择。
-- 句子级拟合不在任务选择内，也没有用于任何图表。
-- `standardize` 实际传入 `False`（登记表 D3），不构成问题。
-- buggy 版使用作者发表的特征 TSV。作者的提取代码因为 `.logit` 错误根本无法运行，`lim_final` 的 AUTHOR 也是这样处理的。
+- ~~Word-by-word NLLB encoding of zh/ja with artificial `▁`~~: corrected by E11 in the 2026-12-09 version (see section 0).
+- Cross-attention uses the query at the point where the word is being predicted; self-attention uses the query after the word has been read. This is a choice of definition.
+- The sentence-level fits are not part of the selected tasks and are not used in any figure or table.
+- `standardize` is actually passed as `False` (register item D3), so it is not a problem.
+- The buggy version uses the feature TSV files published by the authors. The authors' extraction code cannot run at all because of the `.logit` error. AUTHOR in `lim_final` is handled in the same way.
 
-## 5. 运行环境与本地验证
+## 5. Environment and local checks
 
-**环境：**
+**Environment:**
 
-- notebook 需要 pandas 2.x：它依赖 Series 的位置访问 `x[0]`，以及 `astype(str)` 把 NaN 变成 `'nan'`。`run_notebook.py` 遇到 pandas ≥ 3 会拒绝运行。
-- 在 Mogon 上，`mogon/setup_env.sh` 只把 pandas 2.3.3 装进 `python-deps/`。numpy、scipy、statsmodels、scikit-learn、wordfreq 沿用 `lim_final` 的版本。
-- 每个 run 的 `run_manifest.json` 记录输入哈希和包版本。同一 run 的 240 个任务必须一致，否则报错。
+- The notebook needs pandas 2.x: it relies on positional access to a Series (`x[0]`) and on `astype(str)` turning NaN into `'nan'`. `run_notebook.py` refuses to run with pandas ≥ 3.
+- On Mogon, `mogon/setup_env.sh` installs only pandas 2.3.3 into `python-deps/`. numpy, scipy, statsmodels, scikit-learn and wordfreq are the versions used by `lim_final`.
+- The `run_manifest.json` of each run records the input hashes and package versions. They must be the same for all 240 tasks of a run, or an error is raised.
 
-**本地已通过的验证：**
+**Checks passed locally:**
 
-| 测试 | 内容 | 结果 |
+| Test | Content | Result |
 |---|---|---|
-| `tests/test_extraction.py` | WT 等于其定义并且可伸缩相消（偏移 0/1，有无 EOS）；拒绝破损的词界；`prefix_lm` 对齐；TTseg 标签读取 | 4/4 通过；标签测试在 V08 代码上按预期失败 |
-| `tests/test_notebook_prep.py` | debug notebook 在 V09 上的分折、paired/full 样本量和源句组数；另跑一次不带 reference 的 full 样本（与 Mogon 的 full 配置相同） | 与 `lim_final` 的 `final_folds.tsv` 和 `sample_counts.tsv` 完全一致；不带 reference 时样本量相同，插入空行的 V09 副本上也相同 |
+| `tests/test_extraction.py` | WT equals its definition and telescopes (offset 0/1, with and without EOS); broken word boundaries are rejected; `prefix_lm` is aligned; labels are read from TTseg | 4/4 passed; the label test fails on the V08 code, as expected |
+| `tests/test_notebook_prep.py` | Folds, paired/full sample sizes and number of source-sentence groups of the debug notebook on V09; plus a run of the full sample without a reference (the same configuration as full on Mogon) | Identical to `final_folds.tsv` and `sample_counts.tsv` of `lim_final`; without a reference the sample sizes are the same, also on a copy of V09 with blank lines inserted |
+| `tests/test_notebook_scoring.py` | Row-level held-out scores of the debug notebook's `cross_validate` on the `lim_final` input (tgt_segment_TrtT, fold 1) | Largest difference from `lim_final`: 5e-12 |
+| `tests/test_row_identity.py` | `test_index` is the row number in the grain TSV; the canonical source-sentence IDs recomputed by `compare_runs.py` match those of the notebook (both versions, four side/level combinations) | 0 mismatches |
+| CV smoke test (`run_notebook.py`) | 4 tasks each for the buggy version (authors' features) and the debug version (V09, paired): all, surp, lpair, lpair_surp, all for fold 0 of src_token_TrtS | All exited normally; the debug version has 4 language pairs |
+| `tests/test_compare_smoke.py` | Runs `compare_runs.Run` on the results of the smoke tasks above: 5 scopes with 19 comparisons each; row identity, language pairs, convergence flags, source-sentence group test | Passed |
 
-**2026-12-08 修正：** Mogon 第一轮中，DEBUG/full 和 DEBUG-EOS/full 的 480 个任务都在 cell 7 报错 `Length of values (105520) does not match length of index (105517)`。原因是 `lim_in_reference` 在没有 reference 时按"文件物理行数 − 1"计行，而 V10 的 TSV 含有空行（提取对没有输出行的 session 写出一个 `\n`），`get_data` 用的 pandas 会跳过空行。现改为用与 `get_data` 相同的 `pd.read_csv` 计行。数据本身没有问题：gate 已经用 pandas 逐行核对 V10 与 V09 的行身份；带 reference 的 paired 配置不经过这一行；V09 没有空行，所以 XCHECK-V09 的结果不受影响。
-| `tests/test_notebook_scoring.py` | debug notebook 的 `cross_validate` 在 `lim_final` 输入上的逐行留出得分（tgt_segment_TrtT，fold 1） | 与 `lim_final` 的最大差 5e-12 |
-| `tests/test_row_identity.py` | `test_index` 就是 grain TSV 的行号；`compare_runs.py` 重算的规范源句 ID 与 notebook 的一致（两版、四个 side/level） | 0 处不一致 |
-| CV 冒烟测试（`run_notebook.py`） | buggy 版（作者特征）与 debug 版（V09，paired）各跑 4 个任务：all、surp、lpair、lpair_surp，均为 src_token_TrtS 的 fold 0 | 全部正常退出；debug 版有 4 个语向 |
-| `tests/test_compare_smoke.py` | 用上面冒烟任务的结果运行 `compare_runs.Run`：5 个范围、每个 19 项比较，行身份、语向、收敛标志、源句组检验 | 通过 |
+**Correction of 2026-12-08:** In the first round on Mogon, all 480 tasks of DEBUG/full and DEBUG-EOS/full failed in cell 7 with `Length of values (105520) does not match length of index (105517)`. The cause: without a reference, `lim_in_reference` counted rows as "physical lines in the file − 1", but the V10 TSV files contain blank lines (the extraction writes a `\n` for sessions without output rows), and pandas, which `get_data` uses, skips blank lines. The rows are now counted with the same `pd.read_csv` as in `get_data`. The data themselves were fine: the gate had already compared the row identities of V10 and V09 row by row with pandas. The paired configurations, which have a reference, do not run this line. V09 has no blank lines, so the XCHECK-V09 results are not affected.
 
-冒烟测试注意：本地没有 wordfreq，测试用桩函数代替。
+Note on the smoke tests: wordfreq is not installed locally, so the tests use a stub function instead.
 
-- 常数频率会让 `src_freq` 与截距共线，混合模型因此退化：截距约 −8.6e10，增益约 −27。
-- 换成随频率变化的桩函数后，所有模型都收敛，llh ≈ −1.35，增益在 0.00–0.006 之间。
-- 因此冒烟测试的数值不是结果。真实频率由 Mogon 上的 wordfreq 3.1.1 提供，与 `lim_final` 相同。
+- A constant frequency makes `src_freq` collinear with the intercept, and the mixed model degenerates: the intercept is about −8.6e10 and the gain about −27.
+- With a stub whose frequency varies, all models converge, llh ≈ −1.35, and the gains lie between 0.00 and 0.006.
+- The numbers from the smoke tests are therefore not results. The real frequencies come from wordfreq 3.1.1 on Mogon, as in `lim_final`.
 
-**只能在 Mogon 上完成的：**
+**Can only be done on Mogon:**
 
-- V10 的 GPU 提取；
-- 7 个配置 × 240 个 CV 任务；
-- summary 与对比。
+- GPU extraction (all sessions for V10 in the 12-07 version; only the zh/ja sessions in this version, which gives V11);
+- the CV tasks, 240 per configuration (7 configurations in the 12-07 version, 2 in this version);
+- summary and comparison.

@@ -1,165 +1,169 @@
-# Mogon 运行手册（2026-12-09 版：E11 + N3 合并口径）
+# Mogon runbook (2026-12-09 version: E11 + pooled N3 criterion)
 
-本包在 `lim_debug_patched_20261207` 之上只加两处修正，只重跑受影响的部分：
+<p align="right"><kbd><b>English</b></kbd> <a href="RUNBOOK.zh.md"><kbd>中文</kbd></a></p>
 
-| 修正 | 内容 | 重跑什么 |
+The diagnostic scripts of sections 4–6 and the reports under `reports/` are not in this repository.
+
+This package adds only two corrections to `lim_debug_patched_20261207` and reruns only what they affect:
+
+| Correction | Content | What is rerun |
 |---|---|---|
-| E11 | zh/ja 目标侧：NLLB 逐词编码时非首词不加 `▁`；mGPT 不加空格；zh/ja 的 WT 不做词界移位（WT = 原始子词求和） | 只重提 zh/ja 会话（约 31% 的行），拼回 V10，得到 V11 |
-| N3 | 分语向筛选改为合并口径（十折测试行合计 > 1000，每折训练行 > 500），按规则通过的语向全部分析：da-en、en-da、en-de、en-es、en-hi、en-zh；比较数 742（7 个范围 × 106） | DEBUG/paired、DEBUG/full 两个配置的 CV |
+| E11 | zh/ja target side: in the word-by-word NLLB encoding, words after the first get no `▁`; mGPT gets no added spaces; WT for zh/ja does not shift word boundaries (WT = raw subword sum) | Only the zh/ja sessions are re-extracted (about 31% of the rows) and spliced back into V10, which gives V11 |
+| N3 | Language pairs are screened with a pooled criterion (more than 1000 test rows over the ten folds, more than 500 training rows in every fold). All pairs that pass are analysed: da-en, en-da, en-de, en-es, en-hi, en-zh. 742 comparisons (7 scopes × 106) | The CV of the two configurations DEBUG/paired and DEBUG/full |
 
-不重跑：AUTHOR/paired（buggy notebook 未变，哈希仍为 `e6d8e5d9…`）、XCHECK-V09、DEBUG-EOS。上一轮 EOS 路径没有改变任何比较的分类；加了 E11 后，zh/ja 的 EOS 列也等于原始和。如需再跑 EOS，在 `mogon/common.sh` 的 `CONFIGS` 里加一行 `"DEBUG-EOS/paired|debug|$V11|paired|1"`。
+Not rerun: AUTHOR/paired (the buggy notebook is unchanged, its hash is still `e6d8e5d9…`), XCHECK-V09 and DEBUG-EOS. In the previous round, the EOS path did not change the classification of any comparison; with E11, the EOS columns for zh/ja also equal the raw sum. To run EOS again, add the line `"DEBUG-EOS/paired|debug|$V11|paired|1"` to `CONFIGS` in `mogon/common.sh`.
 
-## 0. 前提
+## 0. Prerequisites
 
-上一轮的包在 Mogon 上，且包含：
+The package of the previous round is on Mogon and contains:
 
-- `runs/V10/`（`GATE_PASSED`、`SHA256SUMS`）
-- `runs/AUTHOR_paired`、`runs/DEBUG_paired`、`runs/DEBUG_full`（各有 `SUMMARY_DONE`）
+- `runs/V10/` (`GATE_PASSED`, `SHA256SUMS`)
+- `runs/AUTHOR_paired`, `runs/DEBUG_paired`, `runs/DEBUG_full` (each with `SUMMARY_DONE`)
 
-默认位置是 `lim_ablation_runs/lim_debug_patched_20261207`。如果在别处，提交时加 `LIM_PREV=<路径>`。V10 只读不写，每个作业都会先核对它的哈希。
+The default location is `lim_ablation_runs/lim_debug_patched_20261207`. If it is elsewhere, add `LIM_PREV=<path>` when submitting. V10 is only read, never written, and every job checks its hashes first.
 
-## 1. 上传与环境（登录节点）
+## 1. Upload and environment (login node)
 
-直接沿用上一轮的环境，不重装包：GPU 作业用同一个 venv（`common.sh` 的 `VENV`），CPU 作业用上一轮的 `deps.env`（绝对路径：上一轮的 `python-deps` 加 lim_final 的依赖目录）。
+The environment of the previous round is used as it is; no packages are reinstalled. The GPU jobs use the same venv (`VENV` in `common.sh`), and the CPU jobs use the previous round's `deps.env` (absolute paths: the previous round's `python-deps` plus the dependency directory of lim_final).
 
 ```bash
 cd $LIM_ROOT/lim_debug_patched_20261209
 cp ../lim_debug_patched_20261207/mogon/deps.env mogon/deps.env
 ```
 
-（只有在上一轮环境不可用时才运行 `mogon/setup_env.sh`。）
+(Run `mogon/setup_env.sh` only if the environment of the previous round is not available.)
 
-## 2. 提交
+## 2. Submitting
 
 ```bash
-bash mogon/submit.sh        # MAX_PARALLEL=100 为默认值
+bash mogon/submit.sh        # MAX_PARALLEL=100 is the default
 ```
 
-| 作业 | 分区 | 内容 | 依赖 |
+| Job | Partition | Content | Depends on |
 |---|---|---|---|
-| `lim_extract` 0–2 | a40 GPU | `src_debug/nmt_attention.py --only_tgt_langs zh ja`，三个粒度，写到 `runs/V11_zhja/` | — |
-| `lim_gate` | ki-smallcpu | `splice_extraction.py`：把 zh/ja 行按位置换进 V10，得到 `runs/V11/`；`check_extraction.py`：V11 对 V10 的闸门 | extract |
-| `lim_cv` | ki-smallcpu | DEBUG/paired、DEBUG/full，480 个任务 | gate |
-| `lim_summary` | ki-smallcpu | 每个配置一次 | cv |
-| `lim_compare` | ki-smallcpu | 与 AUTHOR/paired、DEBUG-V10/{paired,full} 对比 | summary |
+| `lim_extract` 0–2 | a40 GPU | `src_debug/nmt_attention.py --only_tgt_langs zh ja`, three grains, written to `runs/V11_zhja/` | — |
+| `lim_gate` | ki-smallcpu | `splice_extraction.py`: puts the zh/ja rows into V10 by position, which gives `runs/V11/`; `check_extraction.py`: the gate, V11 against V10 | extract |
+| `lim_cv` | ki-smallcpu | DEBUG/paired and DEBUG/full, 480 tasks | gate |
+| `lim_summary` | ki-smallcpu | Once per configuration | cv |
+| `lim_compare` | ki-smallcpu | Comparison with AUTHOR/paired and DEBUG-V10/{paired,full} | summary |
 
-`submit.sh` 可以重复执行，已完成的步骤会被跳过。
+`submit.sh` can be run repeatedly; finished steps are skipped.
 
-**报 `Resource temporarily unavailable` 时：** 集群作业总数接近 `MaxJobCount`（2026-12-10：上限 10000，已占 9929），480 个任务的数组放不下。闸门通过后改用：
+**If you get `Resource temporarily unavailable`:** the total number of jobs on the cluster is close to `MaxJobCount` (2026-12-10: limit 10000, 9929 in use), and an array of 480 tasks does not fit. Once the gate has passed, use this instead:
 
 ```bash
-bash mogon/submit_packed.sh   # 默认 24 个 CV 作业，每个依次跑 20 个任务；PACKED_JOBS=12 可再减少
+bash mogon/submit_packed.sh   # by default 24 CV jobs, each running 20 tasks in sequence; PACKED_JOBS=12 reduces the number further
 ```
 
-`cv_packed.sbatch` 对每个任务原样调用 `cv.sbatch`，计算内容不变。脚本可以重复执行：已完成的任务会跳过，仍在队列里的作业不会重复提交。
+`cv_packed.sbatch` calls `cv.sbatch` unchanged for every task, so the computation is the same. The script can be run repeatedly: finished tasks are skipped, and jobs still in the queue are not submitted again.
 
-**闸门（`runs/V11/regression_gate.json`）要求：**
+**The gate (`runs/V11/regression_gate.json`) requires:**
 
-- 所有行的身份和顺序与 V10 相同；`tgt_token_ids` 只允许在 zh/ja 行变化（它是子词位置）。
-- 行为标签和 posq 全部相同。
-- 其他语言的所有数值列不变。
-- zh/ja 行的源侧列不变：编码器注意力、mGPT 源侧 surprisal。
-- zh/ja 行 WT = 原始和：`xent = xent_raw`，`tgt_surp = tgt_surp_eos = tgt_surp_raw`，`xmi = xmi_eos = xmi_raw`。两边是同一个和，但经由两条 GPU float32 计算路径得到（CrossEntropyLoss 与 logsumexp − gather）；第一次提交（作业 934840）中最大差为 5.8e-6，原先 1e-6 的容差使闸门失败，现改为 atol 1e-5，且每组的最大差写入 `regression_gate.json`（`*_max_abs_diff_zhja`）。
-- zh/ja 目标侧缺失值不多于 V10。
+- The identity and order of all rows are the same as in V10. `tgt_token_ids` may change only in zh/ja rows (it holds subword positions).
+- All behavioural labels and posq are identical.
+- All numeric columns of the other languages are unchanged.
+- The source-side columns of zh/ja rows are unchanged: encoder attention and mGPT source surprisal.
+- In zh/ja rows, WT = raw sum: `xent = xent_raw`, `tgt_surp = tgt_surp_eos = tgt_surp_raw`, `xmi = xmi_eos = xmi_raw`. Both sides are the same sum, but computed along two GPU float32 paths (CrossEntropyLoss versus logsumexp − gather). In the first submission (job 934840) the largest difference was 5.8e-6, and the gate failed with the original tolerance of 1e-6. The tolerance is now atol 1e-5, and the largest difference of each group is written to `regression_gate.json` (`*_max_abs_diff_zhja`).
+- The target side of zh/ja has no more missing values than in V10.
 
-报告中另外给出 zh/ja 每行 NLLB 子词数，以及各目标侧列在 V10 与 V11 之间的均值和相关。
+The gate report also gives the number of NLLB subwords per row for zh/ja, and the means and correlations of each target-side column between V10 and V11.
 
-**paired 样本的归属（2026-12-10 修正）：** paired 样本按 10 个身份列与发表的 TSV 匹配，其中包括 `tgt_token_ids`；E11 改了 zh/ja 行的这一列，所以第一轮 DEBUG/paired（作业 937494）几乎丢掉了全部 zh/ja 行，en-zh 没通过筛选，只有 636 项比较。该结果作废。现由 `make_paired_reference.py` 按 V10 的身份判断归属，再用 V11 的身份写出清单 `runs/V11_paired_reference/`，作为 DEBUG/paired 的 `--reference`。notebook 未改，DEBUG/full 不使用 reference，不受影响。V10 特征加模拟的 E11 位置变化的本地测试：修正前 636 项，修正后 742 项，样本与 V10 的 paired 逐行相同。
+**Membership of the paired sample (corrected 2026-12-10):** the paired sample is matched with the published TSV on 10 identity columns, among them `tgt_token_ids`. E11 changes this column in zh/ja rows, so the first DEBUG/paired run (job 937494) lost almost all zh/ja rows, en-zh did not pass the screening, and only 636 comparisons were left. That result is void. `make_paired_reference.py` now decides membership by the V10 identity and then writes the list with the V11 identity to `runs/V11_paired_reference/`, which serves as `--reference` for DEBUG/paired. The notebook is unchanged. DEBUG/full uses no reference and is not affected. Local test with the V10 features and simulated E11 position changes: 636 comparisons before the correction, 742 after it, and the sample is row for row the same as the paired sample of V10.
 
-## 3. 结果
+## 3. Results
 
-| 路径 | 内容 |
+| Path | Content |
 |---|---|
-| `runs/V11/regression_gate.json`, `runs/V11/splice_report.json` | 闸门与拼接报告 |
-| `runs/DEBUG_{paired,full}/comparisons.tsv` | notebook 自己算出的 742 项比较 |
-| `runs/DEBUG_{paired,full}/logs/summary_status.json` | 图单元状态；cell 40 的输出里有每个语向逐折测试行数 |
-| `runs/comparison/counts.tsv` | 各配置的比较数、具资格数、显著数 |
-| `runs/comparison/versus_DEBUG_{paired,full}_vs_DEBUG-V10_{paired,full}.tsv` | 与上一轮 DEBUG 的逐项对比（共有的 530 项；另 212 项是新增的 da-en、en-es） |
-| `runs/comparison/like_for_like_vs_author.tsv`, `common_rows_vs_author.tsv` | 与 AUTHOR 的对比（限于作者的 530 项） |
+| `runs/V11/regression_gate.json`, `runs/V11/splice_report.json` | Gate and splice reports |
+| `runs/DEBUG_{paired,full}/comparisons.tsv` | The 742 comparisons computed by the notebook itself |
+| `runs/DEBUG_{paired,full}/logs/summary_status.json` | Status of the figure cells; the output of cell 40 contains the number of test rows per fold for each language pair |
+| `runs/comparison/counts.tsv` | Number of comparisons, eligible comparisons and significant comparisons per configuration |
+| `runs/comparison/versus_DEBUG_{paired,full}_vs_DEBUG-V10_{paired,full}.tsv` | Item-by-item comparison with the previous DEBUG round (530 shared comparisons; the other 212 are the new ones for da-en and en-es) |
+| `runs/comparison/like_for_like_vs_author.tsv`, `common_rows_vs_author.tsv` | Comparison with AUTHOR (limited to the authors' 530 comparisons) |
 
-`compare_runs.py` 用 V10 的行身份匹配新 run 的行（`--row-keys`）：zh/ja 行的 `tgt_token_ids` 在 V11 中变了，但行的位置和其余身份列不变，闸门已核对。
+`compare_runs.py` matches the rows of the new runs by their V10 row identity (`--row-keys`). The `tgt_token_ids` of zh/ja rows changed in V11, but the position of the rows and the other identity columns did not; the gate has checked this.
 
-**报告中要写明：**
+**To be stated in the report:**
 
-- 多重比较的族从 530 变为 742，BH 阈值随之变化；两边共有项的显著性翻转，可能来自特征变化，也可能来自族变大。`versus_*.tsv` 同时给出两边的均值和 q 值。
-- da-en 有两折没有测试行，这两折对 da-en 不贡献得分；检验按源句组合并十折。
-- 按语向的结果中，en-zh 受 E11 影响最大（全部目标侧特征都换了编码）；ja 只进入 all 范围（ENJA15 的 en-ja 没有达到 count_thresh）。
+- The family of multiple comparisons grew from 530 to 742, which changes the BH threshold. When a shared comparison changes its significance, the cause can be the features or the larger family. `versus_*.tsv` gives the means and q values of both sides.
+- da-en has no test rows in two folds, and these two folds contribute no scores for da-en. The test pools the ten folds by source-sentence group.
+- Among the results by language pair, en-zh is affected most by E11 (the encoding changed for all its target-side features). ja enters only the all scope (en-ja in ENJA15 does not reach count_thresh).
 
-## 4. ja/zh 诊断（2026-12-10，可选，不改动主结果）
+## 4. ja/zh diagnostic (2026-12-10, optional, does not change the main results)
 
-目的：查明 E11 后合并范围（all）的目标侧效应（主要是 `xent` 对 TrtT）为什么变弱。E11 对 zh/ja 同时改了三样东西：surprisal、注意力，以及由 `tgt_token_ids` 计数得到的长度控制 `tgt_seg_len`。`xent` 和 `tgt_surp` 是每个词的子词平均值，所以去掉人工 `▁` 也会改变平均值本身。
-
-```bash
-bash mogon/submit_ja_check.sh   # 800 个拟合任务，24 个作业；随后 1 个汇总作业
-```
-
-五种条件（`make_ja_check_inputs.py`）× paired/full：`ja_only`（V10，只换 ja）、`zh_only`（V10，只换 zh）、`v10len`（V11，但用 V10 的长度控制）、`v10_noja` 和 `v11_noja`（训练和测试都去掉 ja）。只重拟合目标侧的合并模型，折与主运行相同。只写入 `runs/ja_check/`；结果在 `runs/ja_check/ja_check_summary.tgz`。
-
-诊断已完成（作业 937911、937912，2026-12-10），结果在 `runs/ja_check/summary/`。
-
-## 5. surprisal 总和检验（2026-12-11，可选，不改动主结果）
-
-目的：`xent` 和 `tgt_surp` 是每个词的子词平均值。E11 减少了 zh/ja 的子词数，因此同时改变了除数和 surprisal 本身。本检验在所有语言中把这两列换成每个词的总和（去掉除数），看 V10 → V11 的下降是否还在。
+Purpose: to find out why the target-side effects in the pooled scope (all), mainly `xent` for TrtT, became weaker after E11. For zh/ja, E11 changes three things at once: the surprisal, the attention, and the length control `tgt_seg_len`, which is counted from `tgt_token_ids`. `xent` and `tgt_surp` are means over the subwords of a word, so removing the artificial `▁` also changes the mean itself.
 
 ```bash
-bash mogon/submit_sum_check.sh   # 720 个拟合任务，24 个作业；随后 1 个汇总作业
+bash mogon/submit_ja_check.sh   # 800 fitting tasks in 24 jobs, followed by 1 summary job
 ```
 
-- 前提：`runs/ja_check/SUMMARY_DONE` 存在。只写入 `runs/sum_check/`；重新提交会跳过已完成的任务。
-- 三种条件（`make_sum_check_inputs.py`）× paired/full：`v10sum`、`v11sum`、`v11sum_v10len`（V11 总和，但用 V10 的长度控制）。目标侧的合并模型和 6 个语言对都重拟合；折与主运行相同。
-- 条件之间的差异用 `contrast_conditions.py` 检验：同一批留出行上的增益差，按源句分组做双侧符号检验。之前的 ja/zh 诊断也一并补上这项检验。
+Five conditions (`make_ja_check_inputs.py`) × paired/full: `ja_only` (V10, only ja replaced), `zh_only` (V10, only zh replaced), `v10len` (V11, but with the V10 length control), and `v10_noja` and `v11_noja` (ja removed from both training and test). Only the pooled target-side models are refitted, with the same folds as the main runs. It writes only to `runs/ja_check/`; the results are in `runs/ja_check/ja_check_summary.tgz`.
 
-**运行前定下的主要检验**（2026-12-11）：对比 `sum_vs_mean_drop` = (v11sum − v10sum) − (V11 − V10)，`xent` 对 log_TrtT，合并范围，token/segment × paired/full 共 4 项，Holm 校正（`p_holm_primary`）。其余对比都是探索性的。
+The diagnostic is finished (jobs 937911 and 937912, 2026-12-10); the results are in `runs/ja_check/summary/`.
 
-| 结果 | 解读 |
+## 5. Surprisal sum check (2026-12-11, optional, does not change the main results)
+
+Purpose: `xent` and `tgt_surp` are means over the subwords of a word. E11 reduces the number of subwords in zh/ja, so it changes both the divisor and the surprisal itself. This check replaces the two columns with the sum per word in all languages (removing the divisor) and looks at whether the drop from V10 to V11 is still there.
+
+```bash
+bash mogon/submit_sum_check.sh   # 720 fitting tasks in 24 jobs, followed by 1 summary job
+```
+
+- Prerequisite: `runs/ja_check/SUMMARY_DONE` exists. It writes only to `runs/sum_check/`; submitting again skips finished tasks.
+- Three conditions (`make_sum_check_inputs.py`) × paired/full: `v10sum`, `v11sum`, `v11sum_v10len` (V11 sums, but with the V10 length control). The target-side models are refitted for the pooled scope and the 6 language pairs, with the same folds as the main runs.
+- Differences between conditions are tested with `contrast_conditions.py`: the difference in gain on the same held-out rows, with a two-sided sign-flip test over source-sentence groups. This test was also added to the earlier ja/zh diagnostic.
+
+**Primary test, fixed before the run** (2026-12-11): the contrast `sum_vs_mean_drop` = (v11sum − v10sum) − (V11 − V10), `xent` for log_TrtT, pooled scope, token/segment × paired/full, 4 tests in total, Holm correction (`p_holm_primary`). All other contrasts are exploratory.
+
+| Result | Interpretation |
 |---|---|
-| 差值为正且 Holm p < .05，同时 `E11_sum` 接近 0 | 下降主要来自“每子词平均”的除数 |
-| 差值不显著，且 `E11_sum` 仍明显为负 | 下降来自 surprisal 本身，与平均方式无关 |
-| 其他情况 | 不下结论；同时看 `sum_vs_mean_V10`，确认总和没有改变 V10 的效应 |
+| The difference is positive with Holm p < .05, and `E11_sum` is close to 0 | The drop comes mainly from the divisor of the mean per subword |
+| The difference is not significant, and `E11_sum` is still clearly negative | The drop comes from the surprisal itself, regardless of the averaging |
+| Anything else | No conclusion; also look at `sum_vs_mean_V10` to confirm that the sum does not change the V10 effect |
 
-**结果（作业 939520、939521，2026-12-11 完成）：** 四项主要检验都为正（Holm p ≤ 0.030），但总和口径在 V10 中就没有可靠效应，`sum_vs_mean_V10` 的核对未通过，所以不能判定下降是否来自除数。详见 `reports/lim_debug_patched_results_20261211/report/Results_zh.md`。
+**Result (jobs 939520 and 939521, finished 2026-12-11):** all four primary tests are positive (Holm p ≤ 0.030). But with sums there is no reliable effect even in V10, so the `sum_vs_mean_V10` check fails, and we cannot tell whether the drop comes from the divisor. For details see `reports/lim_debug_patched_results_20261211/report/Results_en.md`.
 
-汇总作业还会把报告需要的文件打成一个包：`runs/sum_check/report_inputs.tgz`（总和检验结果、V11 特征表、DEBUG/paired 与 DEBUG/full 的逐行结果）。
+The summary job also packs the files needed for the report into one archive: `runs/sum_check/report_inputs.tgz` (the results of the sum check, the V11 feature tables, and the row-level results of DEBUG/paired and DEBUG/full).
 
-## 6. 除数检验（2026-12-11，可选，不改动主结果）
+## 6. Divisor check (2026-12-11, optional, does not change the main results)
 
-目的：第 5 节的总和检验没能判定下降的来源。这里保留“每子词平均”，但每次只把其中一个量从 V10 换成 V11。
+Purpose: the sum check in section 5 could not settle where the drop comes from. This check keeps the mean per subword, but switches only one of its two quantities from V10 to V11 at a time.
 
 ```bash
-bash mogon/submit_divisor_check.sh   # 160 个拟合任务，8 个作业；随后 1 个汇总作业
+bash mogon/submit_divisor_check.sh   # 160 fitting tasks in 8 jobs, followed by 1 summary job
 ```
 
-| | 除以 V10 子词数 | 除以 V11 子词数 |
+| | Divided by the V10 subword count | Divided by the V11 subword count |
 |---|---|---|
-| V10 总和 | V10（已有） | `div_only`（新跑） |
-| V11 总和 | `num_only`（新跑） | `v10len`（第 4 节已有） |
+| V10 sum | V10 (exists) | `div_only` (new run) |
+| V11 sum | `num_only` (new run) | `v10len` (exists, section 4) |
 
-- 前提：`runs/ja_check/` 已完成且未删除（要用 `v10len` 的特征和逐行结果）。只写入 `runs/divisor_check/`；重新提交会跳过已完成的任务。
-- `xent` 和 `tgt_surp` 都这样替换，只影响 zh/ja 行。长度控制和其余各列在四格中都是 V10 的。只重拟合目标侧的合并模型，折与主运行相同。
-- 分子效应 `numerator`：换成 V11 总和的影响，对两种除数取平均。除数效应 `divisor`：换成 V11 子词数的影响，对两种总和取平均。两者相加等于 `total` = `v10len` − V10。
+- Prerequisite: `runs/ja_check/` is finished and has not been deleted (the features and row-level results of `v10len` are needed). It writes only to `runs/divisor_check/`; submitting again skips finished tasks.
+- Both `xent` and `tgt_surp` are replaced in this way, which affects only zh/ja rows. The length control and all other columns are those of V10 in all four cells. Only the pooled target-side models are refitted, with the same folds as the main runs.
+- Numerator effect `numerator`: the effect of switching to the V11 sums, averaged over the two divisors. Divisor effect `divisor`: the effect of switching to the V11 subword counts, averaged over the two sums. The two add up to `total` = `v10len` − V10.
 
-**运行前定下的主要检验**（2026-12-11）：`numerator` 和 `divisor`，`xent` 对 log_TrtT，合并范围，片段层面，paired/full 共 4 项，双侧，Holm 校正（`p_holm_primary`）。只取片段层面，因为 V10 → V11 的下降只在这一层通过 BH 校正（q = .002 和 .007；词层面 q = .15 和 .06）。其余对比都是探索性的。
+**Primary tests, fixed before the run** (2026-12-11): `numerator` and `divisor`, `xent` for log_TrtT, pooled scope, segment level, paired/full, 4 tests in total, two-sided, Holm correction (`p_holm_primary`). Only the segment level is used, because the drop from V10 to V11 passes the BH correction only there (q = .002 and .007; at the word level q = .15 and .06). All other contrasts are exploratory.
 
-paired 和 full 分别按下表解读：
+Paired and full are each read according to this table:
 
-| 结果 | 解读 |
+| Result | Interpretation |
 |---|---|
-| `divisor` 显著为负，`numerator` 不显著，且 `numerator_minus_divisor` 为正、p < .05 | 下降主要来自除数 |
-| `numerator` 显著为负，`divisor` 不显著，且 `numerator_minus_divisor` 为负、p < .05 | 下降主要来自 surprisal 总和的变化 |
-| 两者都显著为负 | 两者都有贡献 |
-| 其他情况 | 不下结论 |
+| `divisor` is significantly negative, `numerator` is not significant, and `numerator_minus_divisor` is positive with p < .05 | The drop comes mainly from the divisor |
+| `numerator` is significantly negative, `divisor` is not significant, and `numerator_minus_divisor` is negative with p < .05 | The drop comes mainly from the change in the surprisal sums |
+| Both are significantly negative | Both contribute |
+| Anything else | No conclusion |
 
-- `interaction` 的 p < .05 时，两种效应的大小取决于另一个量，要同时报告 `numerator_at_V10_pieces` 和 `divisor_at_V10_sum`，不说各占多少。
-- paired 和 full 的解读不一致时，分别报告，不下总的结论。paired 是 full 的子集，两者一致也不算独立重复。
-- 换除数会同时改变 zh/ja 相对其他语言的整体水平（例如片段层面 zh 的 `xent` 均值：V10 3.21、`num_only` 2.06、`div_only` 4.52、V11 2.91；2026-12-11 更正：此处原先误用了词层面的均值 3.42、2.26、4.74、3.10，检验和判据不受影响）。所以这里的“除数效应”包含这种水平变化，不能单独归因于语言内部的差异；各语言的贡献见 `by_language.tsv`。
-- `num_only` 和 `div_only` 只是诊断用的混合量，不作为新的 surprisal 指标。
+- If `interaction` has p < .05, the size of each effect depends on the other quantity. Then report `numerator_at_V10_pieces` and `divisor_at_V10_sum` as well, and do not state what share each one has.
+- If paired and full lead to different readings, report them separately and draw no overall conclusion. Paired is a subset of full, so agreement between the two is not an independent replication.
+- Switching the divisor also changes the overall level of zh/ja relative to the other languages (for example, the mean `xent` of zh at the segment level: V10 3.21, `num_only` 2.06, `div_only` 4.52, V11 2.91; corrected 2026-12-11: the word-level means 3.42, 2.26, 4.74 and 3.10 had been given here by mistake; the tests and criteria are not affected). The "divisor effect" here therefore includes this shift in level and cannot be attributed to differences within languages alone. For the contribution of each language, see `by_language.tsv`.
+- `num_only` and `div_only` are mixed quantities for diagnosis only, not new surprisal measures.
 
-本地测试（2026-12-11）：主要检验定下之后，用替身词频（本地没有 `wordfreq`）在一个折上试跑了两个新条件，只用来确认流程能跑通；这些数值不进入结果。
+Local test (2026-12-11): after the primary tests had been fixed, the two new conditions were tried on one fold with stand-in word frequencies (`wordfreq` is not installed locally), only to confirm that the pipeline runs. These numbers do not enter the results.
 
-结果在 `runs/divisor_check/divisor_check_summary.tgz`：`contrasts.tsv`（检验）、`conditions.tsv`（四格各自的增益和斜率）、`by_language.tsv`（各语言的贡献）、`divisor_by_language.tsv`（输入均值）。
+The results are in `runs/divisor_check/divisor_check_summary.tgz`: `contrasts.tsv` (tests), `conditions.tsv` (gain and slope in each of the four cells), `by_language.tsv` (contribution of each language), `divisor_by_language.tsv` (input means).
 
-**结果（作业 942588、942589，2026-12-11 完成）：** 片段层面，`divisor` 在两种样本中都显著为负（Holm p = .006 和 .0008），`numerator` 都不显著（Holm p = .89）。但 `numerator_minus_divisor` 的 p 为 .055（paired）和 .064（full），没有达到判据，所以对“哪个为主”不下结论。full 的 `interaction` p = .0006，只报告简单效应，不说各占多少。详见 `reports/lim_debug_patched_results_20261211/report/Results_zh.md`。
+**Result (jobs 942588 and 942589, finished 2026-12-11):** at the segment level, `divisor` is significantly negative in both samples (Holm p = .006 and .0008), and `numerator` is significant in neither (Holm p = .89). But `numerator_minus_divisor` has p = .055 (paired) and .064 (full), which misses the criterion, so we draw no conclusion about which one dominates. In full, `interaction` has p = .0006; only the simple effects are reported, without stating shares. For details see `reports/lim_debug_patched_results_20261211/report/Results_en.md`.
 
-### 中断的本地运行（2026-12-11）
+### Interrupted local run (2026-12-11)
 
-检验曾改在本机运行，随后按用户要求中断，仍按上面的计划在 Mogon 上运行；主要检验和判据不变。本地已完成 V10、`num_only`、`div_only`、`v10len` 的 paired 片段 TrtT 各十折，以及 V10 full 的 8 折。新条件的这些结果没有查看，也不进入正式结果。它们在 `runs/divisor_check_local/`（脚本在 `local/`），其中 89 个日语词的词频是近似值。
+The check was temporarily moved to the local machine and then stopped at the user's request. It was run on Mogon after all, following the plan above; the primary tests and criteria did not change. The local run had finished all ten folds of the paired segment TrtT models for V10, `num_only`, `div_only` and `v10len`, and 8 folds of V10 full. These results for the new conditions were not looked at and do not enter the final results. They are in `runs/divisor_check_local/` (scripts in `local/`); the frequencies of 89 Japanese words there are approximations.
