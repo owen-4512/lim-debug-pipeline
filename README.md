@@ -27,7 +27,7 @@ It applies minimal patches to the authors' code: E1–E11 for feature extraction
 ## Not in this repository
 
 - `runs/`: features (V11), cross-validation results and figures. They are kept locally and on Mogon.
-- The CRITT tables (TPR-DB, about 290 MB), which are needed for the extraction and for part-of-speech matching. They are not part of the authors' repository; its README (`author/author_src/README.md`) says where to download them.
+- The snapshot of CRITT tables (TPR-DB, about 290 MB), which is needed for the extraction and for part-of-speech matching. It is not public and not part of the authors' repository, so it is not distributed here.
 - The V10 features of the previous version (`lim_debug_patched_20261207/runs/V10`), which are needed to rerun the extraction.
 - Report files with rows of single CRITT sessions (listed in the report's README).
 

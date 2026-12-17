@@ -27,7 +27,7 @@
 ## 不在仓库里的内容
 
 - `runs/`：特征（V11）、交叉验证结果和图。保存在本地和 Mogon。
-- CRITT 表格（TPR-DB，约 290 MB）：特征提取和词性匹配需要。它们不在作者的仓库里，下载方法见作者的 README（`author/author_src/README.md`）。
+- CRITT 表格的快照（TPR-DB，约 290 MB）：特征提取和词性匹配需要。它没有公开，也不在作者的仓库里，所以这里不提供。
 - 上一版的 V10 特征（`lim_debug_patched_20261207/runs/V10`）：重跑提取时需要。
 - 报告中含有单个 CRITT 会话逐行数据的文件（清单见报告的 README）。
 
