@@ -1,5 +1,7 @@
 # Lim et al. (TACL 2024)：debug 后的主流水线
 
+<p align="right"><kbd><b>中文</b></kbd> <a href="README.en.md"><kbd>English</kbd></a></p>
+
 对 Lim, Vylomova, Kemp & Cohn (2024), *Predicting Human Translation Difficulty with Neural Machine Translation* 的复现。
 在作者原代码上打最小补丁：特征提取 E1–E11，分析 notebook N0–N11。每项补丁的内容和理由见 [PATCHES.md](PATCHES.md)。
 
@@ -44,6 +46,8 @@
    ```
 
 `.gitattributes` 关闭了换行符转换，因为哈希按原始字节计算。
+
+修改 README 时，请同时更新中英文两个版本。
 
 ## 许可
 
