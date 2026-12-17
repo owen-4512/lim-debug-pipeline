@@ -1,0 +1,56 @@
+{
+  "input_snapshot_tables": "C:\\Users\\USER\\Downloads\\TPR-DB\\TPR-DB\\translog\\tables",
+  "translog_sha256": "8e908024a55728ae836e203a1a674482ac9b5ddb87ebaf99a281546efbbbe765",
+  "translog_sessions": 1826,
+  "complete_table_sessions": 1818,
+  "sessions_without_tables_in_snapshot": [
+    [
+      "multiLing",
+      "NJ12",
+      "P20_T5"
+    ],
+    [
+      "ministerSpeech",
+      "XIANG19",
+      "P06_T6"
+    ],
+    [
+      "diverse",
+      "MS13",
+      "P13_P3"
+    ],
+    [
+      "diverse",
+      "MS13",
+      "P12_T4"
+    ],
+    [
+      "diverse",
+      "BD13",
+      "P12_T2"
+    ],
+    [
+      "diverse",
+      "BD13",
+      "P11_P2"
+    ],
+    [
+      "diverse",
+      "BD13",
+      "P10_P1"
+    ],
+    [
+      "missionStatements",
+      "JTD16",
+      "P19_D04"
+    ]
+  ],
+  "published_tsv_sessions_in_snapshot": 586,
+  "author_flags": "--translation_only --normalize --max --bsz 4",
+  "compatibility_changes": [
+    "Read src_output_lm.logits to match the model API.",
+    "Load the local checkpoints, request eager NLLB attention, and read and write UTF-8.",
+    "Skip missing sentence IDs encoded as 0 in snapshot .sg tables."
+  ],
+  "reference_tsv_role": "Comparison after extraction only"
+}

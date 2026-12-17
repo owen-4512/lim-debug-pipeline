@@ -1,0 +1,50 @@
+# Lim et al. (TACL 2024)：debug 后的主流水线
+
+对 Lim, Vylomova, Kemp & Cohn (2024), *Predicting Human Translation Difficulty with Neural Machine Translation* 的复现。
+在作者原代码上打最小补丁：特征提取 E1–E11，分析 notebook N0–N11。每项补丁的内容和理由见 [PATCHES.md](PATCHES.md)。
+
+## 目录
+
+| 路径 | 内容 |
+|---|---|
+| `src_debug/` | 修正后的特征提取代码，由 `build_src_debug.py` 生成 |
+| `notebooks/result-analysis.debug.ipynb` | 修正后的分析 notebook，由 `build_notebooks.py` 生成 |
+| `notebooks/result-analysis.buggy.ipynb` | 对照版：保留作者的分析方法，只加执行补丁 |
+| `run_notebook.py` | 按任务运行 notebook（交叉验证和汇总） |
+| `splice_extraction.py`、`check_extraction.py` | 把重提的 zh/ja 行拼回 V10，并做回归检查 |
+| `make_paired_reference.py` | 生成 paired 样本清单 |
+| `compare_runs.py` | 各次运行之间的对比 |
+| `author/`、`src_v08/` | 构建的起点：作者原文件和 V08 提取代码 |
+| `patches/` | 相对原代码的差异 |
+| `mogon/` | Slurm 作业和[运行手册](mogon/RUNBOOK.md) |
+| `tests/`、`check_wt_independent.py` | 测试和独立核对 |
+
+## 不在仓库里的内容
+
+- `runs/`：特征（V11）、交叉验证结果和图。保存在本地和 Mogon。
+- `author/data/translog.json`：CRITT 参与者数据。哈希见 `author/INPUTS.json`。
+- 上一版的 V10 特征（`lim_debug_patched_20261207/runs/V10`）：重跑提取时需要。
+- ja/zh 诊断、总和检验和除数检验的脚本。它们不属于主流水线；运行手册第 4–6 节提到的就是这些。
+
+## 修改代码
+
+1. `src_debug/` 和 `notebooks/` 是生成的文件。请改 `build_src_debug.py` 或 `build_notebooks.py`，再重新运行，不要直接改生成的文件。
+2. Mogon 作业运行前会核对 `mogon/CODE_SHA256SUMS`。改了其中列出的文件后，要更新这份清单，否则作业会拒绝运行：
+
+   ```bash
+   sha256sum $(sed 's/^[0-9a-f]* [ *]//' mogon/CODE_SHA256SUMS) > /tmp/sums && mv /tmp/sums mogon/CODE_SHA256SUMS
+   ```
+
+3. 提交并推送：
+
+   ```bash
+   git add -A
+   git commit -m "说明改了什么"
+   git push
+   ```
+
+`.gitattributes` 关闭了换行符转换，因为哈希按原始字节计算。
+
+## 许可
+
+作者原代码的许可证见 `author/author_src/LICENSE`。

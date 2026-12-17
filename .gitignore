@@ -1,0 +1,35 @@
+# Results and features (about 1.5 GB); they stay local and on Mogon
+/runs/
+
+# CRITT participant data; hash in author/INPUTS.json (translog_sha256)
+/author/data/
+
+# Archives
+*.tgz
+*.tar.gz
+*.zip
+
+# Environment written on Mogon
+/mogon/deps.env
+/python-deps*/
+
+# Caches
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Diagnostics that are not part of the main pipeline (delete a line to track the file)
+/local/
+/split_by_language.py
+/contrast_conditions.py
+/contrast_divisor.py
+/make_ja_check_inputs.py
+/make_sum_check_inputs.py
+/make_divisor_check_inputs.py
+/mogon/*ja_check*
+/mogon/*sum_check*
+/mogon/*divisor_check*
+/mogon/JA_CHECK_SHA256SUMS
+/mogon/SUM_CHECK_SHA256SUMS
+/mogon/DIVISOR_CHECK_SHA256SUMS

@@ -1,0 +1,373 @@
+--- author/result-analysis.ipynb:cell0
++++ notebooks/result-analysis.buggy.ipynb:cell0
+@@ -1,3 +1,82 @@
++# ---- N0: run configuration, set by run_notebook.py through environment variables ----
++import os, pickle, json
++LIM = dict(features=os.environ.get('LIM_FEATURES', 'attention-norm'), out=os.environ.get('LIM_OUT', '.'),
++           mode=os.environ.get('LIM_MODE', 'summary'), task=int(os.environ.get('LIM_TASK', '-1')),
++           translog=os.environ.get('LIM_TRANSLOG', ''), tables=os.environ.get('LIM_TABLES', ''),
++           reference=os.environ.get('LIM_REFERENCE', ''), sample=os.environ.get('LIM_SAMPLE', 'full'),
++           mgpt_eos=os.environ.get('LIM_MGPT_EOS', '0') == '1')
++LIM_SETS = ('all', 'surp', 'lpair', 'lpair_surp')
++LIM_CASES = [('src', 'token', 'log_TrtS'), ('src', 'segment', 'log_TrtS'), ('tgt', 'token', 'log_TrtT'),
++             ('tgt', 'segment', 'log_TrtT'), ('tgt', 'token', 'log_Dur'), ('tgt', 'segment', 'log_Dur')]
++# One CV task = one result set x one side/level/label case x one fold (240 tasks).
++# Sentence-level fits are skipped: no figure or test of the notebook uses them.
++LIM_TASKS = [(s, c, f) for s in LIM_SETS for c in LIM_CASES for f in range(10)]
++
++def lim_selected(result_set, side, level, label, fold):
++    return LIM['mode'] == 'cv' and LIM_TASKS[LIM['task']] == (result_set, (side, level, label), fold)
++
++LIM_DROP = ('md', 'summary', 'prediction', 'resid', 'random_effects', 'pearson', 'spearman', 'conf_int', 'pvalues', 'tvalues')
++
++def lim_strip(x):
++    # Keep scores, row identities and coefficients; drop fitted model objects.
++    if isinstance(x, dict):
++        return {k: lim_strip(v) for k, v in x.items() if not ('test_llh' in x and k in LIM_DROP)}
++    if isinstance(x, list):
++        return [lim_strip(v) for v in x]
++    return x
++
++def lim_save(result_set, results):
++    if LIM['mode'] != 'cv' or LIM_TASKS[LIM['task']][0] != result_set:
++        return
++    path = os.path.join(LIM['out'], 'tasks', result_set, f"{LIM['task']:03d}.pkl")
++    os.makedirs(os.path.dirname(path), exist_ok=True)
++    with open(path + '.part', 'wb') as f:
++        pickle.dump(lim_strip(results), f)
++    os.replace(path + '.part', path)
++
++def lim_merge(a, b):
++    for k, v in b.items():
++        if isinstance(v, dict):
++            lim_merge(a.setdefault(k, {}), v)
++        else:
++            a.setdefault(k, []).extend(v)
++    return a
++
++def lim_load(result_set):
++    merged = {}
++    if result_set in ('all', 'surp'):
++        merged = {side: {level: {label: {} for label in side2labels[side]} for level in levels} for side in sides}
++    for i, task in enumerate(LIM_TASKS):
++        if task[0] == result_set:
++            with open(os.path.join(LIM['out'], 'tasks', result_set, f'{i:03d}.pkl'), 'rb') as f:
++                lim_merge(merged, pickle.load(f))
++    def order(x):
++        for v in x.values():
++            if isinstance(v, dict):
++                order(v)
++            else:
++                v.sort(key=lambda r: r['fold'])
++                assert [r['fold'] for r in v] == list(range(10)), 'incomplete CV results'
++    order(merged)
++    return merged
++
++LIM_SESSIONS = None
++def lim_sessions():
++    """Frozen Translog sessions keyed by (study, session_id), with their corpus."""
++    global LIM_SESSIONS
++    if LIM_SESSIONS is None:
++        with open(LIM['translog'], encoding='utf-8') as f:
++            translog = json.load(f)
++        LIM_SESSIONS = {}
++        for corpus, items in translog.items():
++            for s in items:
++                key = (s['study'], s['session_id'])
++                if key in LIM_SESSIONS and LIM_SESSIONS[key]['source_tokens'] != s['source_tokens']:
++                    raise ValueError(f'Conflicting Translog sessions: {key}')
++                LIM_SESSIONS[key] = dict(s, corpus=corpus)
++    return LIM_SESSIONS
++# ---- end N0 ----
++
+ from wordfreq import word_frequency
+ from src.train_util import get_train_dev_test, sides, levels, side2labels, get_side_level_mean_max_features, sseg2tseg, tseg2sseg
+ import pandas as pd        
+--- author/result-analysis.ipynb:cell7
++++ notebooks/result-analysis.buggy.ipynb:cell7
+@@ -1 +1 @@
+-data = get_data('attention-norm', standardize=False)
++data = get_data(LIM['features'], standardize=False)  # N0
+--- author/result-analysis.ipynb:cell10
++++ notebooks/result-analysis.buggy.ipynb:cell10
+@@ -20,4 +20,4 @@
+                 'pvalues': mdf.pvalues, 'tvalues': mdf.tvalues, 'log-likelihood': mdf.llf, 'resid': mdf.resid, 'random_effects': mdf.random_effects, 
+                 'pearson': pearsonr(mdf.fittedvalues, filtered_data[diff_measure].values),  
+                 'spearman': tuple(spearmanr(mdf.fittedvalues, filtered_data[diff_measure].values)), 
+-                'conf_int': mdf.conf_int()}
++                'conf_int': mdf.conf_int(), 'converged': bool(mdf.converged)}  # N0: convergence recorded
+--- author/result-analysis.ipynb:cell14
++++ notebooks/result-analysis.buggy.ipynb:cell14
+@@ -2,7 +2,7 @@
+     for side in all_res:
+         for level in all_res[side]:
+             for label in side2labels[side]:
+-                for k, v in res[side][level][label].items():
++                for k, v in res[side][level].get(label, {}).items():  # N0: cases of other tasks are absent
+                     all_res[side][level][label][k] = all_res[side][level][label].get(k, [])
+                     all_res[side][level][label][k].append(v)
+     return all_res
+--- author/result-analysis.ipynb:cell15
++++ notebooks/result-analysis.buggy.ipynb:cell15
+@@ -11,4 +11,5 @@
+     control_llh = [likelihood([pred], [label], control_std) for pred, label in zip(test_control_preds, test_labels)]
+     llh = [likelihood([pred], [label], std) for pred, label in zip(test_preds, test_labels)]
+     llh_delta = [x-y for x, y in zip(llh, control_llh)]
++    res['test_index'] = list(test_lb.index)  # N0: row identity of the scores
+     return llh_delta, llh, control_llh
+--- author/result-analysis.ipynb:cell16
++++ notebooks/result-analysis.buggy.ipynb:cell16
+@@ -1,13 +1,15 @@
+ import warnings
+ warnings.filterwarnings('ignore')
+ 
+-def cross_validate(trains, tests, control_features, features):
++def cross_validate(trains, tests, control_features, features, result_set='all'):
+     all_results = {side: {level: {label: {} for label in side2labels[side]} for level in levels} for side in sides}
+-    for train, test in zip(trains, tests):
++    for fold_i, (train, test) in enumerate(zip(trains, tests)):
+         results = {side: {level: {} for level in levels} for side in sides}
+         for side in sides:
+             for level in levels:
+                 for label in side2labels[side]:
++                    if not lim_selected(result_set, side, level, label, fold_i):  # N0: one task per run
++                        continue
+                     gp_result = {}
+                     gp_result['control'] = mixed_model(control_features[side][level], ['translator_id'], 'lang_pair', train[side][level], label)
+                     for gp in features[side]:
+@@ -20,9 +22,13 @@
+                         gp_result[currset]['test_llh'] = test_llh
+                         gp_result['control']['test_llh'] = control_llh
+                         
++                    for res in gp_result.values():
++                        res['fold'] = fold_i
+                     results[side][level][label] = gp_result
+         all_results = update_results(all_results, results)
+         # print(all_results[side][level][label]['control+y2y'][-1]['test_llh_delta'])
+     return all_results
+ 
+-# all_results = cross_validate(trains, tests, control_features, features)
++if LIM['mode'] == 'cv':  # N0: the CV call the authors left commented out
++    all_results = cross_validate(trains, tests, control_features, features)
++    lim_save('all', all_results)
+--- author/result-analysis.ipynb:cell17
++++ notebooks/result-analysis.buggy.ipynb:cell17
+@@ -6,4 +6,6 @@
+ att_features['tgt'].remove('tgt_surp')
+ att_features['tgt'].remove('xent')
+ 
+-# surp_control_results = cross_validate(trains, tests, surp_control_features, att_features)
++if LIM['mode'] == 'cv':  # N0
++    surp_control_results = cross_validate(trains, tests, surp_control_features, att_features, result_set='surp')
++    lim_save('surp', surp_control_results)
+--- author/result-analysis.ipynb:cell21
++++ notebooks/result-analysis.buggy.ipynb:cell21
+@@ -1,6 +1,6 @@
+ ## save results
+ import statsmodels.api as sm
+-import json, pickle, cloudpickle
++import json, pickle
+ 
+ # for side in sides:
+ #     for level in levels:
+@@ -25,14 +25,8 @@
+ # with open('mixed_models/lpair-surp-results.pkl', 'wb') as f:
+ #     pickle.dump(lpair_surp_results, f)
+ 
+-with open('mixed_models/all-results.pkl', 'rb') as f:
+-    all_results = pickle.load(f)
+-    
+-with open('mixed_models/surp-control-results.pkl', 'rb') as f:
+-    surp_control_results = pickle.load(f)
+-    
+-with open('mixed_models/lpair-results.pkl', 'rb') as f:
+-    lpair_results = pickle.load(f)
+-    
+-with open('mixed_models/lpair-surp-results.pkl', 'rb') as f:
+-    lpair_surp_results = pickle.load(f)
++# N0: results of this run, merged from the per-task CV outputs (not the authors' pickles)
++all_results = lim_load('all')
++surp_control_results = lim_load('surp')
++lpair_results = lim_load('lpair')
++lpair_surp_results = lim_load('lpair_surp')
+--- author/result-analysis.ipynb:cell33
++++ notebooks/result-analysis.buggy.ipynb:cell33
+@@ -1,4 +1,5 @@
+ # fig, axes = plt.subplots(30,1, figsize=(2, 45), sharey=False, sharex=False)
++from matplotlib.patches import Patch  # N0: used below but never imported
+ 
+ for side in sides:
+     for label in side2labels[side]:
+@@ -33,7 +34,7 @@
+                 # print(mean_coef)
+                 # high, low = max(mean_coef), min(mean_coef)
+                 # plt.ylim([math.ceil(low-0.5*(high-low)), math.ceil(high+0.5*(high-low))])
+-                plt.bar(range(4), mean_coef,  yerr=sem_coef, color=['tab:blue', 'tab:orange', 'tab:green', 'tab:red'], alpha=1, error_kw={'elinewidth': 3})
++                plt.bar(range(4), mean_coef,  yerr=ci_coef, color=['tab:blue', 'tab:orange', 'tab:green', 'tab:red'], alpha=1, error_kw={'elinewidth': 3})
+                 plt.tick_params(axis='both', which='major', labelsize=10)
+                 plt.xticks([])
+                 ax.yaxis.tick_right()
+--- author/result-analysis.ipynb:cell41
++++ notebooks/result-analysis.buggy.ipynb:cell41
+@@ -6,4 +6,4 @@
+     reg = LinearRegression().fit(train[features], train[label].values)
+     std = np.std(reg.predict(train[features]) - train[label].values)
+     llh = [likelihood([pred], [label], std) for pred, label in zip(reg.predict(test[features]), test[label].values)]
+-    return {'test_llh': llh, 'params': dict(zip(features, reg.coef_)), 'md': reg}
++    return {'test_llh': llh, 'params': dict(zip(features, reg.coef_)), 'md': reg, 'test_index': list(test.index)}  # N0
+--- author/result-analysis.ipynb:cell42
++++ notebooks/result-analysis.buggy.ipynb:cell42
+@@ -1,9 +1,9 @@
+-def cross_validate_by_langpairs(lang_pairs, trains, tests, control_features, features):
++def cross_validate_by_langpairs(lang_pairs, trains, tests, control_features, features, result_set='lpair'):
+     levels = ['token', 'segment']
+     all_results = {lpair: {side: {level: {label: {} for label in side2labels[side]} for level in levels} for side in sides} for lpair in lang_pairs}
+     
+     for lpair in lang_pairs:
+-        for train, test in zip(trains, tests):
++        for fold_i, (train, test) in enumerate(zip(trains, tests)):
+             results = {side: {level: {} for level in levels} for side in sides}
+             for side in sides:
+                 for level in levels:
+@@ -12,6 +12,8 @@
+                     test0 = test0[test0['lang_pair'] == lpair]
+ 
+                     for label in side2labels[side]:
++                        if not lim_selected(result_set, side, level, label, fold_i):  # N0
++                            continue
+                         gp_result = {}
+                       
+                         gp_result['control'] = linear_regression(train0, test0, control_features[side][level], label)
+@@ -20,9 +22,13 @@
+                             gp_result[currset] = linear_regression(train0, test0, control_features[side][level] + [gp], label)
+                             gp_result[currset]['test_llh_delta'] = [llh - ctrl_llh for llh, ctrl_llh in zip(gp_result[currset]['test_llh'],gp_result['control']['test_llh'])]
+ 
++                        for res in gp_result.values():
++                            res['fold'] = fold_i
+                         results[side][level][label] = gp_result
+                         
+             all_results[lpair] = update_results(all_results[lpair], results)
+     return all_results
+ 
+-# lpair_results = cross_validate_by_langpairs(lang_pairs, trains, tests, control_features, features)
++if LIM['mode'] == 'cv':  # N0
++    lpair_results = cross_validate_by_langpairs(lang_pairs, trains, tests, control_features, features)
++    lim_save('lpair', lpair_results)
+--- author/result-analysis.ipynb:cell43
++++ notebooks/result-analysis.buggy.ipynb:cell43
+@@ -1 +1,3 @@
+-# lpair_surp_results = cross_validate_by_langpairs(lang_pairs, trains, tests, surp_control_features, att_features)
++if LIM['mode'] == 'cv':  # N0
++    lpair_surp_results = cross_validate_by_langpairs(lang_pairs, trains, tests, surp_control_features, att_features, result_set='lpair_surp')
++    lim_save('lpair_surp', lpair_surp_results)
+--- author/result-analysis.ipynb:cell44
++++ notebooks/result-analysis.buggy.ipynb:cell44
+@@ -1,11 +1,12 @@
+-# for lpair in lang_pairs:
+-#     for side in sides:
+-#         for level in ['token', 'segment']:
+-#             for label in side2labels[side]:
+-#                 for gp, ress in lpair_surp_results[lpair][side][level][label].items():
+-#                     if gp != 'control':
+-#                         for i in range(len(ress)):
+-#                             if 'test_llh_delta_surp' not in lpair_surp_results[lpair][side][level][label][gp][i]:
+-#                                 lpair_surp_results[lpair][side][level][label][gp][i]['test_llh_delta_surp'] = lpair_surp_results[lpair][side][level][label][gp][i]['test_llh_delta']
+-#                                 lpair_surp_results[lpair][side][level][label][gp][i]['test_llh_delta'] =  [llh-ctrl_llh for llh, ctrl_llh in zip(
+-#                                     lpair_surp_results[lpair][side][level][label][gp][i]['test_llh'], lpair_results[lpair][side][level][label]['control'][i]['test_llh'])]
++# N0: un-commented; the results loaded in cell 21 need this step
++for lpair in lang_pairs:
++    for side in sides:
++        for level in ['token', 'segment']:
++            for label in side2labels[side]:
++                for gp, ress in lpair_surp_results[lpair][side][level][label].items():
++                    if gp != 'control':
++                        for i in range(len(ress)):
++                            if 'test_llh_delta_surp' not in lpair_surp_results[lpair][side][level][label][gp][i]:
++                                lpair_surp_results[lpair][side][level][label][gp][i]['test_llh_delta_surp'] = lpair_surp_results[lpair][side][level][label][gp][i]['test_llh_delta']
++                                lpair_surp_results[lpair][side][level][label][gp][i]['test_llh_delta'] =  [llh-ctrl_llh for llh, ctrl_llh in zip(
++                                    lpair_surp_results[lpair][side][level][label][gp][i]['test_llh'], lpair_results[lpair][side][level][label]['control'][i]['test_llh'])]
+--- author/result-analysis.ipynb:cell49
++++ notebooks/result-analysis.buggy.ipynb:cell49
+@@ -1,10 +1,33 @@
+-from lxml import etree
++# N11: the authors' TPR-DB/multiLing-src/T*.src XML files are not available. Part of speech
++# comes from the frozen CRITT source-text (ST) tables: UPoS column (any capitalisation), CSV
++# quoting, joined per session on (zero-based segment, word); ambiguous or missing keys stay NaN.
++LIM_UPOS = {'ADJ', 'ADP', 'ADV', 'AUX', 'CCONJ', 'DET', 'INTJ', 'NOUN', 'NUM', 'PART', 'PRON', 'PROPN',
++            'PUNCT', 'SCONJ', 'SYM', 'VERB', 'X'}
++
++def lim_st_pos(study, session):
++    s = lim_sessions()[(study, session)]
++    path = os.path.join(LIM['tables'], s['corpus'], f'{study}-tables', f'{session}.st')
++    if not os.path.isfile(path):
++        return {}
++    st = pd.read_csv(path, sep='\t', dtype=str, keep_default_na=False)
++    cols = {c.strip().lstrip('\ufeff').casefold(): c for c in st.columns}
++    if not all(k in cols for k in ('stseg', 'stoken', 'upos')):
++        return {}
++    tags = {}
++    for seg, word, tag in st[[cols['stseg'], cols['stoken'], cols['upos']]].itertuples(index=False, name=None):
++        try:
++            key = (int(seg) - 1, word)
++        except ValueError:
++            continue
++        if tag in LIM_UPOS:
++            tags.setdefault(key, set()).add(tag)
++    return {k: next(iter(v)) for k, v in tags.items() if len(v) == 1}
+ penn2uni = {'NP': 'PROPN', 'VV': 'VERB', 'JJ': 'ADJ', 'NN': 'NOUN', 'IN': "ADP", 'PUNC': 'PUNC', 'WD': "DET", 'VH':'AUX', 'DT':"DET", 'TO': 'PART', 'RP':"ADP",
+        'CD': "NUM", 'PO':"PART", 'PP':'PRON', 'RB':'ADV', 'CC':'CCONJ', 'VB':'VERB', 'MD': "VERB", 'PD':"DET", 'WP': 'PRON', 'WR': 'ADV', 'SY': "SYM"}
+ 
+ text_token_pos = {}
+ 
+-for textid in range(1, 7):
++for textid in []:  # N11: XML source unavailable (see lim_st_pos above)
+     tree = etree.parse(f'TPR-DB/multiLing-src/T{textid}.src')
+     root = tree.getroot()
+     tokens = [child.text for child in root]
+@@ -25,5 +48,9 @@
+ sdf = copy.deepcopy(data_std['src']['token'])
+ multiLing_token = sdf[sdf['study'].isin(major_train_studies)]
+ multiLing_token['text'] = multiLing_token['session_id'].apply(lambda x: x.split('_')[-1].replace('T', ''))
+-multiLing_token['POS'] = multiLing_token[['text', 'src_tokens', 'src_segid']].apply(lambda x: text_token_pos[int(x[0][-1])][f'{x[1]}_{int(x[2]+1)}'], axis=1)
++lim_pos = {key: lim_st_pos(*key) for key in set(zip(multiLing_token['study'], multiLing_token['session_id']))}
++multiLing_token['POS'] = [lim_pos[(st, se)].get((int(g), w)) for st, se, g, w in zip(
++    multiLing_token['study'], multiLing_token['session_id'], multiLing_token['src_segid'], multiLing_token['src_tokens'])]
++print('POS matched', int(multiLing_token['POS'].notnull().sum()), 'of', len(multiLing_token))
++multiLing_token = multiLing_token[multiLing_token['POS'].notnull()]  # rows without a POS cannot be plotted
+ # sdf['POS'] = sdf[['text', 'src_tokens', 'src_segid']].apply(lambda x: text_token_pos[int(x[0][-1])][f'{x[1]}_{int(x[2]+1)}'], axis=1)
+--- author/result-analysis.ipynb:cell54
++++ notebooks/result-analysis.buggy.ipynb:cell54
+@@ -0,0 +1 @@
++# Cell 54 (N7) is only active in the debug notebook: the authors use uncorrected p < .05.
+--- author/result-analysis.ipynb:cell55
++++ notebooks/result-analysis.buggy.ipynb:cell55
+@@ -0,0 +1,29 @@
++# N0: comparison table of this run, one row per planned comparison (530).
++lim_surp = {'src': 'src_surp', 'tgt': 'xent'}
++lim_rows = []
++def lim_export(scope, results, sig, metric, combo, reference):
++    vals = get_metric_vals(results, metric, concat_values=True)
++    for side in sides:
++        for level in ['token', 'segment']:
++            for label in side2labels[side]:
++                df = vals[side][level][label]
++                for ft, s in sig[side][level][label].items():
++                    d = np.asarray(df[df['predictor'] == f'control+{ft}']['metric'], float)
++                    lim_rows.append(dict(scope=scope, side=side, level=level, label=label,
++                                         model=f'{lim_surp[side]}+{ft}' if combo else ft,
++                                         reference=lim_surp[side] if reference == 'surp' else 'control',
++                                         mean_delta_llh=float(np.mean(d)), n_test=len(d), pvalue=float(s.pvalue),
++                                         **{k: getattr(s, k, np.nan) for k in ('p_source', 'q_bh', 'p_holm', 'ci_low', 'ci_high',
++                                                                                'n_source_groups', 'eligible')}))
++lim_export('all', all_results, sigfig, 'test_llh_delta', False, 'control')
++lim_export('all', surp_control_results, surp_sigfig_control, 'test_llh_delta', True, 'control')
++lim_export('all', surp_control_results, surp_sigfig_surp, 'test_llh_delta_surp', True, 'surp')
++for lp in sorted(lang_pairs):
++    lim_export(lp, lpair_results[lp], lpair_sigfig[lp], 'test_llh_delta', False, 'control')
++    lim_export(lp, lpair_surp_results[lp], lpair_sigfig_control[lp], 'test_llh_delta', True, 'control')
++    lim_export(lp, lpair_surp_results[lp], lpair_sigfig_surp[lp], 'test_llh_delta_surp', True, 'surp')
++lim_table = pd.DataFrame(lim_rows)
++assert len(lim_table) == 530, len(lim_table)
++lim_table['significant'] = (lim_table['pvalue'] < .05) & (lim_table['mean_delta_llh'] > 0)
++lim_table.to_csv(os.path.join(LIM['out'], 'comparisons.tsv'), sep='\t', index=False)
++print('significant comparisons:', int(lim_table['significant'].sum()), 'of', len(lim_table))
