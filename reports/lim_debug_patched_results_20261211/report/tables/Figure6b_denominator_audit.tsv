@@ -1,4 +1,0 @@
-pipeline	sample	n_rows	changed_denominator	old_max	fixed_max
-AUTHOR	paired	33115	11361	18	18
-DEBUG	paired	33115	11759	18	18
-DEBUG	full	33519	11818	18	18

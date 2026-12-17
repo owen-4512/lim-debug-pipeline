@@ -1,4 +1,0 @@
-pipeline	sample	run	notebook	notebook_sha256	mgpt_eos	features	reference_rows	inputs_verified
-AUTHOR	paired	AUTHOR_paired	result-analysis.buggy.ipynb	e6d8e5d9621cb7d48ed7297569104df33cedf672b07cbf57fca2802959c1206c	False	Replication_Limetal.2024/pred-trans-difficulty-NMT-main/attention-norm	False	True
-DEBUG	paired	DEBUG_paired	result-analysis.debug.ipynb	8d47d99e717c7db7f5793583ca402f4b1d43f7012f3c69326c8978129e34c43a	False	outputs/lim_debug_patched_20261209/runs/V11	True	True
-DEBUG	full	DEBUG_full	result-analysis.debug.ipynb	8d47d99e717c7db7f5793583ca402f4b1d43f7012f3c69326c8978129e34c43a	False	outputs/lim_debug_patched_20261209/runs/V11	False	True

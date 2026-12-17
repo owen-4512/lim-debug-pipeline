@@ -1,7 +1,0 @@
-case	paired	full
-src_token_TrtS	x2cont, mgpt_lim	x2cont, mgpt_lim
-src_segment_TrtS	x2cont	x2cont
-tgt_token_TrtT	y2cont	y2cont
-tgt_segment_TrtT	None	None
-tgt_token_Dur	nllb_lim, y2cont	nllb_lim, y2cont
-tgt_segment_Dur	nllb_lim, y2cont, y_ent	nllb_lim, y2cont, y_ent

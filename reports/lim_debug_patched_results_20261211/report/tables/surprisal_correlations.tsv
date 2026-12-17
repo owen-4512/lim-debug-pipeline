@@ -1,7 +1,0 @@
-pipeline	sample	level	n_units	n_source_groups	pearson_r	spearman_rho	sample_definition	p_value_policy
-AUTHOR	paired	token	66614	235	-0.0035003698525259315	0.0073880518373326326	target units with Dur >= 20 ms; finite LM and MT surprisal	No independent-row correlation p value
-AUTHOR	paired	segment	52864	235	-0.012173877944555982	0.003038680924885637	target units with Dur >= 20 ms; finite LM and MT surprisal	No independent-row correlation p value
-DEBUG	paired	token	66628	236	0.21442622239358644	0.32476541694109196	target units with Dur >= 20 ms; finite LM and MT surprisal	No independent-row correlation p value
-DEBUG	paired	segment	52882	236	0.18450974284576444	0.2971289007827201	target units with Dur >= 20 ms; finite LM and MT surprisal	No independent-row correlation p value
-DEBUG	full	token	77167	269	0.19448998762573655	0.31233152363679684	target units with Dur >= 20 ms; finite LM and MT surprisal	No independent-row correlation p value
-DEBUG	full	segment	61904	269	0.1595540956168387	0.2809031171700525	target units with Dur >= 20 ms; finite LM and MT surprisal	No independent-row correlation p value

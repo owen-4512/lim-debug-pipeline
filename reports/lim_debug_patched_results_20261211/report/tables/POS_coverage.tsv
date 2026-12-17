@@ -1,7 +1,0 @@
-pipeline	sample	outcome	rows	mapped	missing	source	matches_original_XML
-AUTHOR	paired	TrtS	28230	27952	278	frozen CRITT ST UPOS; exact study/session/source segment/word	False
-AUTHOR	paired	Dur	33115	32744	371	frozen CRITT ST UPOS; exact study/session/source segment/word	False
-DEBUG	paired	TrtS	28230	27952	278	frozen CRITT ST UPOS; exact study/session/source segment/word	False
-DEBUG	paired	Dur	33115	32744	371	frozen CRITT ST UPOS; exact study/session/source segment/word	False
-DEBUG	full	TrtS	28759	28471	288	frozen CRITT ST UPOS; exact study/session/source segment/word	False
-DEBUG	full	Dur	33519	33137	382	frozen CRITT ST UPOS; exact study/session/source segment/word	False
