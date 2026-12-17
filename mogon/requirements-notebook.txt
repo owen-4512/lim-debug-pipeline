@@ -1,0 +1,5 @@
+# Installed with --no-deps into python-deps/, ahead of the venv and LIM_FINAL_DEPS on PYTHONPATH.
+# The notebook needs pandas 2.x (positional Series x[0]; astype(str) maps NaN to 'nan');
+# numpy, scipy, statsmodels, scikit-learn and wordfreq stay those used by lim_final.
+pandas==2.3.3
+pytz==2025.2
