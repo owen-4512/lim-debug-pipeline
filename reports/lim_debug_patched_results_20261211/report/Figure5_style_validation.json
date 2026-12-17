@@ -1,0 +1,87 @@
+{
+  "style": "four_colored_bars_per_predictor",
+  "reference_feature_set": {
+    "TrtS": [
+      "mgpt_lim",
+      "x2cont",
+      "x2eos",
+      "x_ent",
+      "tgtseq2x"
+    ],
+    "TrtT": [
+      "nllb_lim",
+      "y2cont",
+      "y_ent"
+    ],
+    "Dur": [
+      "mgpt_lim",
+      "nllb_lim",
+      "eos_xatt",
+      "y2srcseq_ent",
+      "y2y",
+      "y2cont"
+    ]
+  },
+  "configurations": [
+    {
+      "configuration": "AUTHOR_paired",
+      "groups": 3,
+      "rows_per_group": 2,
+      "mini_panels": 28,
+      "bars": 112,
+      "colors": [
+        "#1f77b4",
+        "#ff7f0e",
+        "#2ca02c",
+        "#d62728"
+      ],
+      "feature_counts": [
+        5,
+        3,
+        6
+      ],
+      "interval": "one between-fold SD"
+    },
+    {
+      "configuration": "DEBUG_paired",
+      "groups": 3,
+      "rows_per_group": 2,
+      "mini_panels": 28,
+      "bars": 112,
+      "colors": [
+        "#1f77b4",
+        "#ff7f0e",
+        "#2ca02c",
+        "#d62728"
+      ],
+      "feature_counts": [
+        5,
+        3,
+        6
+      ],
+      "interval": "one between-fold SD"
+    },
+    {
+      "configuration": "DEBUG_full",
+      "groups": 3,
+      "rows_per_group": 2,
+      "mini_panels": 28,
+      "bars": 112,
+      "colors": [
+        "#1f77b4",
+        "#ff7f0e",
+        "#2ca02c",
+        "#d62728"
+      ],
+      "feature_counts": [
+        5,
+        3,
+        6
+      ],
+      "interval": "one between-fold SD"
+    }
+  ],
+  "total_bar_coefficients": 336,
+  "refitted": false,
+  "supplied_image_values_copied": false
+}
