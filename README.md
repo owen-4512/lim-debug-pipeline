@@ -49,7 +49,7 @@ On Mogon, `bash mogon/submit.sh` does all of this and checks the result ([runboo
 | `patches/` | Diffs against the original code |
 | `mogon/` | Slurm jobs and the [runbook](mogon/RUNBOOK.md) |
 | `tests/`, `check_wt_independent.py` | Tests and an independent check |
-| `make_{ja,sum,divisor}_check_inputs.py`, `split_by_language.py`, `contrast_*.py` | Diagnostics after the main runs: ja/zh diagnostic, sum check, divisor check (sections 4–6 of the runbook) |
+| `make_{ja,sum,divisor}_check_inputs.py`, `split_by_language.py`, `contrast_*.py` | Diagnostics after the main runs: ja/zh diagnostic, sum check, divisor check (section 4 of the runbook) |
 | `reports/lim_debug_patched_results_20261211/` | [Results report](reports/lim_debug_patched_results_20261211/README.md) in English and Chinese, with figures and tables |
 
 ## Not in this repository

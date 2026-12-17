@@ -19,7 +19,7 @@ GitHub 不显示 HTML 页面。请克隆仓库或下载该文件，再用浏览�
 | DEBUG/paired | 742 项中 124 项 |
 | DEBUG/full | 742 项中 148 项 |
 
-AUTHOR 使用作者的特征（在 `lim_debug_patched_20261207` 中运行）；DEBUG 使用本流水线的 V11 特征。报告还包括 ja/zh 诊断、总和检验和除数检验（[运行手册](../../mogon/RUNBOOK.zh.md)第 4–6 节）。
+AUTHOR 使用作者的特征（在 `lim_debug_patched_20261207` 中运行）；DEBUG 使用本流水线的 V11 特征。报告还包括 ja/zh 诊断、总和检验和除数检验（[运行手册](../../mogon/RUNBOOK.zh.md)第 4 节）。
 
 ## 目录
 

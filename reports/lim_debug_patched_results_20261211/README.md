@@ -19,7 +19,7 @@ Comparisons with a positive gain that pass the primary criterion (BH q < .05):
 | DEBUG/paired | 124 of 742 |
 | DEBUG/full | 148 of 742 |
 
-AUTHOR uses the authors' features (run in `lim_debug_patched_20261207`); DEBUG uses the V11 features of this pipeline. The report also covers the ja/zh diagnostic, the sum check and the divisor check (sections 4–6 of the [runbook](../../mogon/RUNBOOK.md)).
+AUTHOR uses the authors' features (run in `lim_debug_patched_20261207`); DEBUG uses the V11 features of this pipeline. The report also covers the ja/zh diagnostic, the sum check and the divisor check (section 4 of the [runbook](../../mogon/RUNBOOK.md)).
 
 ## Contents
 

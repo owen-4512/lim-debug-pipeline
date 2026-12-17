@@ -49,7 +49,7 @@
 | `patches/` | 相对原代码的差异 |
 | `mogon/` | Slurm 作业和[运行手册](mogon/RUNBOOK.zh.md) |
 | `tests/`、`check_wt_independent.py` | 测试和独立核对 |
-| `make_{ja,sum,divisor}_check_inputs.py`、`split_by_language.py`、`contrast_*.py` | 主运行之后的诊断：ja/zh 诊断、总和检验、除数检验（运行手册第 4–6 节） |
+| `make_{ja,sum,divisor}_check_inputs.py`、`split_by_language.py`、`contrast_*.py` | 主运行之后的诊断：ja/zh 诊断、总和检验、除数检验（运行手册第 4 节） |
 | `reports/lim_debug_patched_results_20261211/` | 中英文[结果报告](reports/lim_debug_patched_results_20261211/README.zh.md)，附图和表 |
 
 ## 不在仓库里的内容
