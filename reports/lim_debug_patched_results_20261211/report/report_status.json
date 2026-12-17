@@ -1,0 +1,22 @@
+{
+  "figure_sets": 3,
+  "predictive_figures": 24,
+  "pos_figures": 6,
+  "POS_fully_mapped": false,
+  "POS_missing_rows": 1968,
+  "source": "lim_debug_patched_20261209 runs (V11); AUTHOR from lim_debug_patched_20261207",
+  "refitted": false,
+  "inline_figures": true,
+  "unique_figures": 30,
+  "original_predictive_figures": 12,
+  "additional_all_feature_figures": 9,
+  "figure5_style": "four_colored_bars_per_predictor",
+  "paper_style_bar_figures": 3,
+  "figure5_conclusions_languages": [
+    "zh",
+    "en"
+  ],
+  "standalone_english_report": "Results_en.html",
+  "complete_comparison_grid_represented": true,
+  "original_predictive_figures_unchanged": true
+}

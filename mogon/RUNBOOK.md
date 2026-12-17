@@ -2,7 +2,7 @@
 
 <p align="right"><kbd><b>English</b></kbd> <a href="RUNBOOK.zh.md"><kbd>中文</kbd></a></p>
 
-The diagnostic scripts of sections 4–6 and the reports under `reports/` are not in this repository.
+Run outputs (`runs/`) and the scripts in `local/` are not in this repository.
 
 This package adds only two corrections to `lim_debug_patched_20261207` and reruns only what they affect:
 
@@ -121,7 +121,7 @@ bash mogon/submit_sum_check.sh   # 720 fitting tasks in 24 jobs, followed by 1 s
 | The difference is not significant, and `E11_sum` is still clearly negative | The drop comes from the surprisal itself, regardless of the averaging |
 | Anything else | No conclusion; also look at `sum_vs_mean_V10` to confirm that the sum does not change the V10 effect |
 
-**Result (jobs 939520 and 939521, finished 2026-12-11):** all four primary tests are positive (Holm p ≤ 0.030). But with sums there is no reliable effect even in V10, so the `sum_vs_mean_V10` check fails, and we cannot tell whether the drop comes from the divisor. For details see `reports/lim_debug_patched_results_20261211/report/Results_en.md`.
+**Result (jobs 939520 and 939521, finished 2026-12-11):** all four primary tests are positive (Holm p ≤ 0.030). But with sums there is no reliable effect even in V10, so the `sum_vs_mean_V10` check fails, and we cannot tell whether the drop comes from the divisor. For details see [Results_en.md](../reports/lim_debug_patched_results_20261211/report/Results_en.md).
 
 The summary job also packs the files needed for the report into one archive: `runs/sum_check/report_inputs.tgz` (the results of the sum check, the V11 feature tables, and the row-level results of DEBUG/paired and DEBUG/full).
 
@@ -162,7 +162,7 @@ Local test (2026-12-11): after the primary tests had been fixed, the two new con
 
 The results are in `runs/divisor_check/divisor_check_summary.tgz`: `contrasts.tsv` (tests), `conditions.tsv` (gain and slope in each of the four cells), `by_language.tsv` (contribution of each language), `divisor_by_language.tsv` (input means).
 
-**Result (jobs 942588 and 942589, finished 2026-12-11):** at the segment level, `divisor` is significantly negative in both samples (Holm p = .006 and .0008), and `numerator` is significant in neither (Holm p = .89). But `numerator_minus_divisor` has p = .055 (paired) and .064 (full), which misses the criterion, so we draw no conclusion about which one dominates. In full, `interaction` has p = .0006; only the simple effects are reported, without stating shares. For details see `reports/lim_debug_patched_results_20261211/report/Results_en.md`.
+**Result (jobs 942588 and 942589, finished 2026-12-11):** at the segment level, `divisor` is significantly negative in both samples (Holm p = .006 and .0008), and `numerator` is significant in neither (Holm p = .89). But `numerator_minus_divisor` has p = .055 (paired) and .064 (full), which misses the criterion, so we draw no conclusion about which one dominates. In full, `interaction` has p = .0006; only the simple effects are reported, without stating shares. For details see [Results_en.md](../reports/lim_debug_patched_results_20261211/report/Results_en.md).
 
 ### Interrupted local run (2026-12-11)
 

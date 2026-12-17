@@ -2,7 +2,7 @@
 
 <p align="right"><a href="RUNBOOK.md"><kbd>English</kbd></a> <kbd><b>中文</b></kbd></p>
 
-第 4–6 节的诊断脚本和 `reports/` 下的报告不在本仓库中。
+运行结果（`runs/`）和 `local/` 中的脚本不在本仓库中。
 
 本包在 `lim_debug_patched_20261207` 之上只加两处修正，只重跑受影响的部分：
 
@@ -121,7 +121,7 @@ bash mogon/submit_sum_check.sh   # 720 个拟合任务，24 个作业；随后 1
 | 差值不显著，且 `E11_sum` 仍明显为负 | 下降来自 surprisal 本身，与平均方式无关 |
 | 其他情况 | 不下结论；同时看 `sum_vs_mean_V10`，确认总和没有改变 V10 的效应 |
 
-**结果（作业 939520、939521，2026-12-11 完成）：** 四项主要检验都为正（Holm p ≤ 0.030），但总和口径在 V10 中就没有可靠效应，`sum_vs_mean_V10` 的核对未通过，所以不能判定下降是否来自除数。详见 `reports/lim_debug_patched_results_20261211/report/Results_zh.md`。
+**结果（作业 939520、939521，2026-12-11 完成）：** 四项主要检验都为正（Holm p ≤ 0.030），但总和口径在 V10 中就没有可靠效应，`sum_vs_mean_V10` 的核对未通过，所以不能判定下降是否来自除数。详见 [Results_zh.md](../reports/lim_debug_patched_results_20261211/report/Results_zh.md)。
 
 汇总作业还会把报告需要的文件打成一个包：`runs/sum_check/report_inputs.tgz`（总和检验结果、V11 特征表、DEBUG/paired 与 DEBUG/full 的逐行结果）。
 
@@ -162,7 +162,7 @@ paired 和 full 分别按下表解读：
 
 结果在 `runs/divisor_check/divisor_check_summary.tgz`：`contrasts.tsv`（检验）、`conditions.tsv`（四格各自的增益和斜率）、`by_language.tsv`（各语言的贡献）、`divisor_by_language.tsv`（输入均值）。
 
-**结果（作业 942588、942589，2026-12-11 完成）：** 片段层面，`divisor` 在两种样本中都显著为负（Holm p = .006 和 .0008），`numerator` 都不显著（Holm p = .89）。但 `numerator_minus_divisor` 的 p 为 .055（paired）和 .064（full），没有达到判据，所以对“哪个为主”不下结论。full 的 `interaction` p = .0006，只报告简单效应，不说各占多少。详见 `reports/lim_debug_patched_results_20261211/report/Results_zh.md`。
+**结果（作业 942588、942589，2026-12-11 完成）：** 片段层面，`divisor` 在两种样本中都显著为负（Holm p = .006 和 .0008），`numerator` 都不显著（Holm p = .89）。但 `numerator_minus_divisor` 的 p 为 .055（paired）和 .064（full），没有达到判据，所以对“哪个为主”不下结论。full 的 `interaction` p = .0006，只报告简单效应，不说各占多少。详见 [Results_zh.md](../reports/lim_debug_patched_results_20261211/report/Results_zh.md)。
 
 ### 中断的本地运行（2026-12-11）
 

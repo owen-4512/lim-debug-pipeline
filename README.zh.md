@@ -20,18 +20,20 @@
 | `patches/` | 相对原代码的差异 |
 | `mogon/` | Slurm 作业和[运行手册](mogon/RUNBOOK.zh.md) |
 | `tests/`、`check_wt_independent.py` | 测试和独立核对 |
+| `make_{ja,sum,divisor}_check_inputs.py`、`split_by_language.py`、`contrast_*.py` | 主运行之后的诊断：ja/zh 诊断、总和检验、除数检验（运行手册第 4–6 节） |
+| `reports/lim_debug_patched_results_20261211/` | 中英文[结果报告](reports/lim_debug_patched_results_20261211/README.zh.md)，附图和表 |
 
 ## 不在仓库里的内容
 
 - `runs/`：特征（V11）、交叉验证结果和图。保存在本地和 Mogon。
 - `author/data/translog.json`：CRITT 参与者数据。哈希见 `author/INPUTS.json`。
 - 上一版的 V10 特征（`lim_debug_patched_20261207/runs/V10`）：重跑提取时需要。
-- ja/zh 诊断、总和检验和除数检验的脚本。它们不属于主流水线；运行手册第 4–6 节提到的就是这些。
+- 报告中含有单个 CRITT 会话逐行数据的文件（清单见报告的 README）。
 
 ## 修改代码
 
 1. `src_debug/` 和 `notebooks/` 是生成的文件。请改 `build_src_debug.py` 或 `build_notebooks.py`，再重新运行，不要直接改生成的文件。
-2. Mogon 作业运行前会核对 `mogon/CODE_SHA256SUMS`。改了其中列出的文件后，要更新这份清单，否则作业会拒绝运行：
+2. Mogon 作业运行前会核对 `mogon/CODE_SHA256SUMS`。改了其中列出的文件后，要更新这份清单，否则作业会拒绝运行（三项诊断各有自己的清单 `mogon/{JA,SUM,DIVISOR}_CHECK_SHA256SUMS`，更新方法相同）：
 
    ```bash
    sha256sum $(sed 's/^[0-9a-f]* [ *]//' mogon/CODE_SHA256SUMS) > /tmp/sums && mv /tmp/sums mogon/CODE_SHA256SUMS

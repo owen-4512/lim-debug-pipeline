@@ -19,17 +19,10 @@ __pycache__/
 .pytest_cache/
 .ipynb_checkpoints/
 
-# Diagnostics that are not part of the main pipeline (delete a line to track the file)
+# Interrupted local run of the divisor check; its word list comes from the translators' texts
 /local/
-/split_by_language.py
-/contrast_conditions.py
-/contrast_divisor.py
-/make_ja_check_inputs.py
-/make_sum_check_inputs.py
-/make_divisor_check_inputs.py
-/mogon/*ja_check*
-/mogon/*sum_check*
-/mogon/*divisor_check*
-/mogon/JA_CHECK_SHA256SUMS
-/mogon/SUM_CHECK_SHA256SUMS
-/mogon/DIVISOR_CHECK_SHA256SUMS
+
+# Report tables with rows of single sessions, and the report's row-level inputs
+POS_unmatched_*.tsv
+POS_table_read_audit.tsv
+/reports/*/inputs/

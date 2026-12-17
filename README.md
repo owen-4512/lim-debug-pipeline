@@ -20,18 +20,20 @@ It applies minimal patches to the authors' code: E1–E11 for feature extraction
 | `patches/` | Diffs against the original code |
 | `mogon/` | Slurm jobs and the [runbook](mogon/RUNBOOK.md) |
 | `tests/`, `check_wt_independent.py` | Tests and an independent check |
+| `make_{ja,sum,divisor}_check_inputs.py`, `split_by_language.py`, `contrast_*.py` | Diagnostics after the main runs: ja/zh diagnostic, sum check, divisor check (sections 4–6 of the runbook) |
+| `reports/lim_debug_patched_results_20261211/` | [Results report](reports/lim_debug_patched_results_20261211/README.md) in English and Chinese, with figures and tables |
 
 ## Not in this repository
 
 - `runs/`: features (V11), cross-validation results and figures. They are kept locally and on Mogon.
 - `author/data/translog.json`: CRITT participant data. Its hash is in `author/INPUTS.json`.
 - The V10 features of the previous version (`lim_debug_patched_20261207/runs/V10`), which are needed to rerun the extraction.
-- The scripts of the ja/zh diagnostic, the sum check and the divisor check. They are not part of the main pipeline; sections 4–6 of the runbook refer to them.
+- Report files with rows of single CRITT sessions (listed in the report's README).
 
 ## Changing the code
 
 1. `src_debug/` and `notebooks/` are generated. Edit `build_src_debug.py` or `build_notebooks.py` and run it again; do not edit the generated files.
-2. The Mogon jobs check `mogon/CODE_SHA256SUMS` before they run. After changing a file on that list, update the list, or the jobs will refuse to run:
+2. The Mogon jobs check `mogon/CODE_SHA256SUMS` before they run. After changing a file on that list, update the list, or the jobs will refuse to run (the diagnostics have their own lists, `mogon/{JA,SUM,DIVISOR}_CHECK_SHA256SUMS`, updated in the same way):
 
    ```bash
    sha256sum $(sed 's/^[0-9a-f]* [ *]//' mogon/CODE_SHA256SUMS) > /tmp/sums && mv /tmp/sums mogon/CODE_SHA256SUMS

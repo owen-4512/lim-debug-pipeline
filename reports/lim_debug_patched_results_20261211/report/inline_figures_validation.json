@@ -1,0 +1,28 @@
+{
+  "update": "patched_pipeline_report_20261211",
+  "refitted": false,
+  "frozen_artifacts_unchanged": true,
+  "verified_frozen_files": 51,
+  "unique_figures": 30,
+  "original_figures": 18,
+  "new_all_feature_figures": 9,
+  "paper_style_bar_figures": 3,
+  "comparison_cells_represented": 2014,
+  "comparison_cells_by_figure": {
+    "2": 126,
+    "3": 672,
+    "4": 1216
+  },
+  "coefficient_summaries": 504,
+  "bilingual_inline_sections": 10,
+  "inline_figures_per_language": 21,
+  "retained_original_selected_views": 9,
+  "figure5_conclusions_languages": [
+    "zh",
+    "en"
+  ],
+  "figure5_conclusion_claims_per_language": 6,
+  "standalone_english_report": "Results_en.html",
+  "all_local_links_valid": true,
+  "embedded_images_valid": true
+}
