@@ -16,7 +16,8 @@ It applies minimal patches to the authors' code: E1–E11 for feature extraction
 | `splice_extraction.py`, `check_extraction.py` | Put the re-extracted zh/ja rows back into V10 and run the regression checks |
 | `make_paired_reference.py` | Writes the list of rows in the paired sample |
 | `compare_runs.py` | Compares runs with each other |
-| `author/`, `src_v08/` | Starting point of the build: the authors' files and the V08 extraction code |
+| `author/` | The authors' code and published data, from [their repository](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT) (MIT license): `data/translog.json` and the feature tables in `reference/` (`attention-norm/` in their repository). Hashes in `author/DATA_SHA256SUMS` |
+| `src_v08/` | Intermediate version of the extraction code: the authors' code with fixes E1–E8. `build_src_debug.py` reads it and adds E2 (the new part) and E9–E11. It is not run itself |
 | `patches/` | Diffs against the original code |
 | `mogon/` | Slurm jobs and the [runbook](mogon/RUNBOOK.md) |
 | `tests/`, `check_wt_independent.py` | Tests and an independent check |
@@ -26,7 +27,7 @@ It applies minimal patches to the authors' code: E1–E11 for feature extraction
 ## Not in this repository
 
 - `runs/`: features (V11), cross-validation results and figures. They are kept locally and on Mogon.
-- `author/data/translog.json`: CRITT participant data. Its hash is in `author/INPUTS.json`.
+- The CRITT tables (TPR-DB, about 290 MB), which are needed for the extraction and for part-of-speech matching. They are not part of the authors' repository; its README (`author/author_src/README.md`) says where to download them.
 - The V10 features of the previous version (`lim_debug_patched_20261207/runs/V10`), which are needed to rerun the extraction.
 - Report files with rows of single CRITT sessions (listed in the report's README).
 

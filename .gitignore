@@ -1,8 +1,8 @@
 # Results and features (about 1.5 GB); they stay local and on Mogon
 /runs/
 
-# CRITT participant data; hash in author/INPUTS.json (translog_sha256)
-/author/data/
+# CRITT tables (TPR-DB); download them from CRITT
+/author/tables/
 
 # Archives
 *.tgz

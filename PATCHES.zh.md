@@ -45,9 +45,9 @@
 
 | 路径 | 内容 |
 |---|---|
-| `author/author_src/` | 作者原提取代码，从 `lim_author_snapshot_mogon_20261118.tar.gz` 解出，未改动 |
-| `author/result-analysis.ipynb` | 作者原 notebook（sha256 `c0282350…`） |
-| `author/train_util.py`, `author/data/translog.json` | 作者原文件 |
+| `author/author_src/` | 作者原提取代码，从 `lim_author_snapshot_mogon_20261118.tar.gz` 解出。与公开版相同，只有 `nmt_attention.py` 中一个变量的名字不同（`src_oologit` → `src_oologits`），不影响结果 |
+| `author/result-analysis.ipynb` | 在本地运行过的作者 notebook（sha256 `c0282350…`）。与公开版相比，多了 6 个安装和导入包的单元，运行输出也不同；分析代码相同 |
+| `author/train_util.py`, `author/data/translog.json`, `author/reference/*.tsv` | 作者原文件，与公开版相同 |
 | `src_v08/` | 冻结的 V08 提取代码（E1–E8 已在其中），三个粒度的副本相同 |
 | `build_src_debug.py` → `src_debug/` | 在 V08 上补 E2（新增部分）、E9、E10、E11 |
 | `build_notebooks.py` → `notebooks/result-analysis.{buggy,debug}.ipynb` | notebook 补丁 |

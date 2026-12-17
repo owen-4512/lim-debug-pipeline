@@ -1,0 +1,4 @@
+8e908024a55728ae836e203a1a674482ac9b5ddb87ebaf99a281546efbbbe765 *data/translog.json
+824fe19e02aa37a0f76cc9e6c2de75b715974b99220c143b447abd8df880b6b8 *reference/nllb-features-segment-token.tsv
+6a4a83f2cdbcc3843e451b18a01975c09443a13bf3605e49d674ba4523661946 *reference/nllb-features-sentence-sentence.tsv
+af15c9fdc7d249624df31653b43674c2dd1145befd315c8955b4db7d95f6a14b *reference/nllb-features-token-segment.tsv

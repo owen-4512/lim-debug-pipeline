@@ -16,7 +16,8 @@
 | `splice_extraction.py`、`check_extraction.py` | 把重提的 zh/ja 行拼回 V10，并做回归检查 |
 | `make_paired_reference.py` | 生成 paired 样本清单 |
 | `compare_runs.py` | 各次运行之间的对比 |
-| `author/`、`src_v08/` | 构建的起点：作者原文件和 V08 提取代码 |
+| `author/` | 作者的代码和公开数据，来自[作者的仓库](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT)（MIT 许可）：`data/translog.json` 和 `reference/` 中的特征表（在作者仓库中为 `attention-norm/`）。哈希见 `author/DATA_SHA256SUMS` |
+| `src_v08/` | 提取代码的中间版本：作者原码加修复 E1–E8。`build_src_debug.py` 读取它，再加上 E2（新增部分）和 E9–E11。它本身不运行 |
 | `patches/` | 相对原代码的差异 |
 | `mogon/` | Slurm 作业和[运行手册](mogon/RUNBOOK.zh.md) |
 | `tests/`、`check_wt_independent.py` | 测试和独立核对 |
@@ -26,7 +27,7 @@
 ## 不在仓库里的内容
 
 - `runs/`：特征（V11）、交叉验证结果和图。保存在本地和 Mogon。
-- `author/data/translog.json`：CRITT 参与者数据。哈希见 `author/INPUTS.json`。
+- CRITT 表格（TPR-DB，约 290 MB）：特征提取和词性匹配需要。它们不在作者的仓库里，下载方法见作者的 README（`author/author_src/README.md`）。
 - 上一版的 V10 特征（`lim_debug_patched_20261207/runs/V10`）：重跑提取时需要。
 - 报告中含有单个 CRITT 会话逐行数据的文件（清单见报告的 README）。
 
