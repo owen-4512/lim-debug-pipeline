@@ -22,9 +22,8 @@ from pathlib import Path
 import pandas as pd
 
 from make_ja_check_inputs import ID, LANG
-from make_paired_reference import GRAINS, META, read
+from make_paired_reference import GRAINS, META, read, rows
 from make_sum_check_inputs import sums
-from splice_extraction import rows
 
 CONDITIONS = ('num_only', 'div_only')
 CHANGED = ('ja', 'zh')

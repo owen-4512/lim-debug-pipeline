@@ -22,8 +22,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from make_paired_reference import GRAINS, META, read
-from splice_extraction import rows
+from make_paired_reference import GRAINS, META, read, rows
 
 ID = META.index('tgt_token_ids')
 LANG = META.index('tgt_lang')

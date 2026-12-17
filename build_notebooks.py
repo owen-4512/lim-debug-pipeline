@@ -1,7 +1,7 @@
 """Build the two analysis notebooks from the authors' result-analysis.ipynb.
 
     notebooks/result-analysis.buggy.ipynb  = author notebook + N0 + N11  (execution only)
-    notebooks/result-analysis.debug.ipynb  = author notebook + N0-N11    (all analysis fixes)
+    result-analysis_debug.ipynb            = author notebook + N0-N11    (all analysis fixes)
 
 2026-12-09: N3 applies a pooled sample-size filter instead of fixing the four scopes of the paper;
 the debug notebook then has 106 x (1 + number of language pairs) comparisons. The buggy notebook
@@ -750,7 +750,7 @@ def main():
     (HERE / 'patches').mkdir(exist_ok=True)
     for variant in ('buggy', 'debug'):
         nb, log = build(variant, author)
-        path = out / f'result-analysis.{variant}.ipynb'
+        path = HERE / 'result-analysis_debug.ipynb' if variant == 'debug' else out / 'result-analysis.buggy.ipynb'
         path.write_text(json.dumps(nb, ensure_ascii=False, indent=1) + '\n', encoding='utf-8', newline='\n')
         # Reviewable diff of code cells against the authors' notebook.
         lines = []
@@ -759,7 +759,7 @@ def main():
             after = ''.join(b['source']).splitlines(True) if b['cell_type'] == 'code' else []
             if before != after:
                 lines += difflib.unified_diff(before, after, f'author/result-analysis.ipynb:cell{i}',
-                                              f'notebooks/result-analysis.{variant}.ipynb:cell{i}')
+                                              f'{path.relative_to(HERE).as_posix()}:cell{i}')
         (HERE / 'patches' / f'notebook_{variant}.diff').write_text(
             ''.join(l if l.endswith('\n') else l + '\n' for l in lines), encoding='utf-8', newline='\n')
         print(variant, len(log), 'patches', hashlib.sha256(path.read_bytes()).hexdigest())

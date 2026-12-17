@@ -1,4 +1,4 @@
-"""Unit tests for E11 (zh/ja without artificial word-start markers).
+"""Unit tests for E11 (zh/ja target text without artificial word-start markers).
 
   python tests/test_e11.py NLLB_TOKENIZER_DIR TRANSLOG
 
@@ -6,7 +6,7 @@ Checks, with the real NLLB tokenizer and every zh/ja target sentence of the Tran
   - per CRITT word: the first word keeps its '▁' piece, no later word carries one;
   - no word is left without a piece, so the authors' word alignment (get_rel_ids) still holds;
   - the pieces of each word equal encoding the word alone without the prefix (no other change);
-  - other languages are encoded exactly as before (one call of the tokenizer per word);
+  - other languages, and zh/ja source sentences, are encoded exactly as before (one call per word);
   - mGPT input: spaces are restored for spaced languages only;
   - WT with spaced=False equals the raw sum over the word's pieces.
 """
@@ -57,7 +57,9 @@ def test_nllb(tok, translog):
                 words = [w for w in sent if w is not None]
                 if not words:
                     continue
-                _, rel, ids, _ = ds.tokenize_sequence(None, list(range(len(words))), words, lang)
+                _, rel, ids, _ = ds.tokenize_sequence(None, list(range(len(words))), words, lang, target=True)
+                _, _, src_ids, _ = ds.tokenize_sequence(None, None, words, lang)   # source side: as the authors do it
+                assert src_ids.tolist()[1:-1] == [i for w in words for i in tok(w, add_special_tokens=False)['input_ids']]
                 ids = ids.tolist()
                 assert ids[0] == tok.lang_code_to_id[data_util.lang_code[lang]] and ids[-1] == tok.eos_token_id
                 per_word = [tok(w, add_special_tokens=False)['input_ids'] for w in words]

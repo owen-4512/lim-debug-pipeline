@@ -13,7 +13,7 @@ from data_correction import correct_table
 
 dcopy = copy.deepcopy
 
-# E11: languages written without spaces between words. Their CRITT words are still encoded one by
+# E11: target languages written without spaces between words. Their CRITT words are still encoded one by
 # one (the authors' word alignment is kept), but without the word-start marker / space that
 # encoding a word on its own adds: only the sentence-initial word keeps it, as in natural input.
 NO_SPACE_LANGS = frozenset({'zh', 'ja'})
@@ -479,9 +479,9 @@ class LineByLineCRITTDatasetByNLLBmGPT(IterableDataset):
                     src_tokens, src_rel_token_ids, src_seq, self.src_lang)
 
                 tgt_tokens, tgt_pos_ids, tgt_ids, tgt_att = self.tokenize_sequence(
-                    tgt_tokens, tgt_rel_token_ids, tgt_seq, self.tgt_lang)
+                    tgt_tokens, tgt_rel_token_ids, tgt_seq, self.tgt_lang, target=True)  # E11
 
-                src_pos_ids_lm, src_ids_lm, src_att_lm = self.tokenize_sequence_lm(src_rel_token_ids, src_seq, self.src_lang)  # E11
+                src_pos_ids_lm, src_ids_lm, src_att_lm = self.tokenize_sequence_lm(src_rel_token_ids, src_seq)
                 tgt_pos_ids_lm, tgt_ids_lm, tgt_att_lm = self.tokenize_sequence_lm(tgt_rel_token_ids, tgt_seq, self.tgt_lang)  # E11
 
                 label_vals = self.extract_label_values(row, src_segid, tgt_segid)
@@ -535,11 +535,11 @@ class LineByLineCRITTDatasetByNLLBmGPT(IterableDataset):
                 new_target_ids.append(new_offset + i + special_token_offset)
         return new_target_ids
 
-    def tokenize_sequence(self, src_tokens, src_rel_token_ids, src_seq, lang):
+    def tokenize_sequence(self, src_tokens, src_rel_token_ids, src_seq, lang, target=False):
         # for nllb, a translation model
         processed_src_seq = src_seq
-        # E11: zh/ja words after the first are encoded without the word-start marker
-        nospace = nospace_encoder(self.tokenizer) if lang in NO_SPACE_LANGS else None
+        # E11: zh/ja target words after the first are encoded without the word-start marker
+        nospace = nospace_encoder(self.tokenizer) if target and lang in NO_SPACE_LANGS else None
         src_ids = [
             self.tokenizer(tok, return_tensors='pt', padding=False, add_special_tokens=False)["input_ids"].view(-1)
             if nospace is None or k == 0 else
@@ -556,7 +556,7 @@ class LineByLineCRITTDatasetByNLLBmGPT(IterableDataset):
         return src_tokens, src_rel_token_ids, src_ids, src_att
 
 
-    def tokenize_sequence_lm(self, src_rel_token_ids, src_seq, lang=None):  # E11: lang selects spacing in WTDataset
+    def tokenize_sequence_lm(self, src_rel_token_ids, src_seq, lang=None):  # E11: lang (target side only) selects spacing in WTDataset
         # for mGPT, a monolingual langauge model
         src_ids = [self.tokenizer_lm(tok, return_tensors='pt', padding=False, add_special_tokens=False)["input_ids"].view(-1)
             for tok in src_seq]

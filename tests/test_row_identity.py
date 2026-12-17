@@ -25,7 +25,8 @@ def frames(variant, features, reference, translog, cells):
     os.environ.update(LIM_FEATURES=str(features), LIM_OUT='.', LIM_MODE='summary', LIM_TASK='-1',
                       LIM_TRANSLOG=str(translog), LIM_REFERENCE=str(reference), LIM_SAMPLE='paired',
                       LIM_MGPT_EOS='0', LIM_TABLES='')
-    nb = json.loads((HERE / 'notebooks' / f'result-analysis.{variant}.ipynb').read_text(encoding='utf-8'))
+    notebook = 'result-analysis_debug.ipynb' if variant == 'debug' else 'notebooks/result-analysis.buggy.ipynb'
+    nb = json.loads((HERE / notebook).read_text(encoding='utf-8'))
     ns = {'__name__': '__main__'}
     for cell in cells:
         exec(compile(''.join(nb['cells'][cell]['source']), f'cell{cell}', 'exec'), ns)

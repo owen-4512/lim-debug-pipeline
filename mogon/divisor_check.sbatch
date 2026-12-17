@@ -20,7 +20,7 @@ for ((i = ${SLURM_ARRAY_TASK_ID:?}; i < DIV_TOTAL; i += ${DIV_JOBS:?})); do
     marker=$DIV_OUT/tasks/DONE_$(printf %03d "$DIV_CV")
     if [[ -e $marker ]]; then echo "ALREADY DONE $DIV_NAME task $DIV_CV"; continue; fi
     echo "RUN $DIV_NAME task $DIV_CV"
-    if python "$PKG/run_notebook.py" --notebook "$PKG/notebooks/result-analysis.debug.ipynb" --mode cv --task "$DIV_CV" \
+    if python "$PKG/run_notebook.py" --notebook "$PKG/result-analysis_debug.ipynb" --mode cv --task "$DIV_CV" \
         --features "$DIVC/features/$DIV_COND" --reference "$DIVC/reference/$DIV_NAME" --sample paired \
         --translog "$TRANSLOG" --out "$DIV_OUT"; then
         mkdir -p "$DIV_OUT/tasks" && touch "$marker"

@@ -1,5 +1,6 @@
 # Results and features (about 1.5 GB); they stay local and on Mogon
 /runs/
+/attention-norm_debug/
 
 # Snapshot of CRITT tables (TPR-DB): not public, do not commit
 /author/tables/

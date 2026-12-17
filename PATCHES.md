@@ -2,21 +2,27 @@
 
 <p align="right"><kbd><b>English</b></kbd> <a href="PATCHES.zh.md"><kbd>中文</kbd></a></p>
 
-## 0. What changed in the 2026-12-09 version (relative to `lim_debug_patched_20261207`)
+## 0. Versions
 
-Only two corrections were added. All other patches, files and hashes are unchanged. See [mogon/RUNBOOK.md](mogon/RUNBOOK.md) for how to run it.
+**2026-12-17: one pipeline.** Until then the debug features were made in two steps: all sessions with E1–E10 (V10), then the sessions with a zh/ja target again with E11, spliced into V10 (V11). `src_debug/` now does this in one run. The intermediate sources (`src_v08/`), `build_src_debug.py` and `splice_extraction.py` are gone; the code as it ran for the report is in commit `b57229c`.
 
-**E11: no artificial word boundaries in zh/ja** (`build_src_debug.py`, diff in `patches/extraction_v10_to_v11_E11.diff`)
+- E11 applies to the target side only, as in V11. The two-step code would also have applied it to zh **source** sentences if it had been run on all sessions (zh-pt, study MS13: 34 sessions, 1.3–1.8% of the rows). That would give features other than those behind the report. The zh source sentences therefore still carry the artificial `▁` (see section 4).
+- `result-analysis_debug.ipynb` is byte-identical to the notebook used for the report (sha256 `8d47d99e…`); only its name is new.
+- `make_paired_reference.py` no longer needs V10. The lists it writes are byte-identical to those used for the report.
+- Section 5 has the checks of the fused pipeline.
+
+**2026-12-09: E11 and pooled N3**, relative to `lim_debug_patched_20261207`:
+
+**E11: no artificial word boundaries in zh/ja** (diff as it ran on 2026-12-09: `patches/extraction_v10_to_v11_E11.diff`)
 
 - In the authors' `data_util.py`, `tokenize_sequence` calls the NLLB tokenizer separately for each CRITT word, which puts a `▁` before every word. Chinese and Japanese are written without spaces, so these word boundaries are artificial.
 - E11 still encodes zh/ja word by word, and the authors' word alignment (`get_rel_ids`) is unchanged. But words after the first are encoded with a tokenizer whose Metaspace prefix is switched off (`nospace_encoder`). Only the sentence-initial word keeps its `▁`, as it would if the whole sentence were the input.
 - mGPT (input with spaces, see E10): no spaces are added for zh/ja.
 - WT: zh/ja text contains no word-boundary markers, so there is no boundary to move. The WT value for zh/ja therefore equals the raw subword sum (`WTScorer.score(..., spaced=False)`). EOS plays no role either: the `*_eos` columns for zh/ja equal the raw sum.
-- `nmt_attention.py --only_tgt_langs zh ja` extracts only the zh/ja sessions. `splice_extraction.py` puts these rows into V10 by position, which gives V11. The other rows come from the same code and the same batches and are not affected by E11; the gate checks this column by column.
 - Local checks (`tests/test_e11.py`, passing with transformers 4.57 and 5.9): in the 2,983 zh and 2,868 ja sentences of the Translog data, no word after the first starts with `▁`, and every word gets at least one subword. The number of NLLB subwords falls from 117,529 to 85,524 for zh and from 112,369 to 85,999 for ja. The encoding of da and de is unchanged.
 - A difference that remains: subword boundaries are forced to fall on CRITT word boundaries (for example, ja `こと|に` is not merged into `ことに`). About 36% of the zh sentences and 4% of the ja sentences are encoded exactly as the whole sentence would be. Real spaces inside a CRITT word (for example `マイル x`) keep their `▁`.
 
-- Paired sample (corrected 2026-12-10): `tgt_token_ids` is one of the identity columns used to match the paired sample. E11 changes it, so V11 cannot be matched directly with the published TSV. `make_paired_reference.py` decides membership by the V10 row identity and writes the list with V11 identities (`runs/V11_paired_reference/`). The DEBUG/paired run made before this correction (636 comparisons) is void.
+- Paired sample (corrected 2026-12-10): `tgt_token_ids` is one of the identity columns used to match the paired sample. E11 changes it, so V11 cannot be matched directly with the published TSV. `make_paired_reference.py` matches the zh/ja rows on the other nine columns and writes the list with V11 identities. The DEBUG/paired run made before this correction (636 comparisons) is void.
 
 **N3: pooled screening of language pairs** (`build_notebooks.py`, cells 40, 41, 54, 55)
 
@@ -25,6 +31,8 @@ Only two corrections were added. All other patches, files and hashes are unchang
 - On V10 (same result for paired and full), all 6 candidate pairs that reach count_thresh pass: da-en, en-da, en-de, en-es, en-hi, en-zh. The authors' four pairs are only the outcome under their original folds. The number of comparisons rises from 530 to 742 (7 scopes × 106), and BH and Holm are applied over all 742.
 - da-en has no test rows in two folds (folds 2 and 6). `linear_regression` no longer calls `predict` on an empty test set; such a fold contributes no scores (cell 41).
 - The buggy notebook is unchanged (its hash is still `e6d8e5d9…`).
+
+## 1. Overview and files
 
 This directory applies minimal patches to the authors' original files and produces two runnable pipelines:
 
@@ -36,33 +44,27 @@ There are also two auxiliary paths. They were run only in the 12-07 version and 
 - **mGPT EOS sensitivity path (DEBUG-EOS)**: EOS is added to mGPT's WT word-boundary set; everything else is as in DEBUG.
 - **Cross-check (XCHECK-V09)**: the debug notebook runs on the V09 features and is compared with the DEBUG results of the independent implementation `lim_final.py`.
 
-All patches are generated by scripts, never by hand:
-
-- Every replacement must match exactly once, or the build stops.
-- The hashes of the source files are checked before the build.
-
-## 1. Files
+The notebook patches are generated by `build_notebooks.py`: every replacement must match exactly once, and the hash of the authors' notebook is checked first. The extraction patches are in `src_debug/` itself; `tests/test_patches.py` checks that the diff against the authors' code is complete.
 
 | Path | Content |
 |---|---|
 | `author/author_src/` | The authors' original extraction code, unpacked from `lim_author_snapshot_mogon_20261118.tar.gz`. Identical to the public version, except that one variable in `nmt_attention.py` has another name (`src_oologit` → `src_oologits`), which has no effect |
 | `author/result-analysis.ipynb` | The authors' notebook as run locally (sha256 `c0282350…`). Compared with the public version it has six extra cells that install and import packages, and other outputs; the analysis code is the same |
 | `author/train_util.py`, `author/data/translog.json`, `author/reference/*.tsv` | The authors' original files, identical to the public version |
-| `src_v08/` | Frozen V08 extraction code (already contains E1–E8); the copies for the three grains are identical |
-| `build_src_debug.py` → `src_debug/` | Adds E2 (the new part), E9, E10 and E11 to V08 |
-| `build_notebooks.py` → `notebooks/result-analysis.{buggy,debug}.ipynb` | Notebook patches |
+| `src_debug/` | The authors' extraction code with E1–E11; `train_util.py` and `data_correction.py` are unchanged |
+| `build_notebooks.py` → `result-analysis_debug.ipynb`, `notebooks/result-analysis.buggy.ipynb` | Notebook patches |
 | `patches/extraction_author_to_debug.diff` | All extraction changes from the authors' code to `src_debug` (E1–E11) |
-| `patches/extraction_v08_to_debug.diff` | Changes from V08 to `src_debug` (the new part of E2, E9, E10, E11) |
+| `patches/extraction_v10_to_v11_E11.diff` | E11 as it ran on 2026-12-09 |
 | `patches/notebook_{buggy,debug}.diff` | Changes in the two notebooks relative to the authors' notebook |
 | `run_notebook.py` | Executes the notebook cells in dependency order: CV mode runs a single task, summary mode aggregates |
-| `check_extraction.py` | Regression gate: V11 against V10 in this version (V10 against V09 in the 12-07 version) |
+| `check_extraction.py`, `check_results.py` | Acceptance checks of features and results against those behind the report |
 | `compare_runs.py` | Comparison of the versions with and without the bugs, EOS sensitivity, cross-check against `lim_final` |
 | `tests/` | Local tests (see section 5) |
 | `mogon/` | Slurm jobs and the runbook (`mogon/RUNBOOK.md`) |
 
 ## 2. Extraction patches E1–E10 (E11: see section 0)
 
-E1–E8 are fixes that were already frozen in V08; `src_v08/` is byte-identical to `final_debug_20261203_SsnDzG0J/code/final_source/`. On top of V08, `build_src_debug.py` adds only the parts marked ★ below.
+E1–E8 were already part of the earlier V08 code (`final_debug_20261203_SsnDzG0J/code/final_source/`). The parts marked ★ were added after V08.
 
 | Patch | Register item | Change |
 |---|---|---|
@@ -165,7 +167,7 @@ Both versions get two extra cells at the end: cell 54 (N7; only a comment in the
 
 ## 4. Not patched, to be stated in the report
 
-- ~~Word-by-word NLLB encoding of zh/ja with artificial `▁`~~: corrected by E11 in the 2026-12-09 version (see section 0).
+- Word-by-word NLLB encoding of zh/ja with artificial `▁`: corrected by E11 on the target side (see section 0). The zh source sentences of zh-pt (MS13) are not corrected, in NLLB and in mGPT.
 - Cross-attention uses the query at the point where the word is being predicted; self-attention uses the query after the word has been read. This is a choice of definition.
 - The sentence-level fits are not part of the selected tasks and are not used in any figure or table.
 - `standardize` is actually passed as `False` (register item D3), so it is not a problem.
@@ -178,6 +180,12 @@ Both versions get two extra cells at the end: cell 54 (N7; only a comment in the
 - The notebook needs pandas 2.x: it relies on positional access to a Series (`x[0]`) and on `astype(str)` turning NaN into `'nan'`. `run_notebook.py` refuses to run with pandas ≥ 3.
 - On Mogon, `mogon/setup_env.sh` installs only pandas 2.3.3 into `python-deps/`. numpy, scipy, statsmodels, scikit-learn and wordfreq are the versions used by `lim_final`.
 - The `run_manifest.json` of each run records the input hashes and package versions. They must be the same for all 240 tasks of a run, or an error is raised.
+
+**Fused pipeline, local checks (2026-12-17):**
+
+- Sentence level, all sessions, real tokenizers: everything the dataset hands to the models is the same as in the two-step route (5,466 rows), and row identities, position quantiles and labels equal V11. The same comparison at the other two grains was stopped before it finished.
+- The notebook summary, run again on the finished task results with the new file names and the new paired list, gives the same 742 comparisons for both samples (largest difference 1e-16).
+- Not checked locally: extraction with the real models and a full cross-validation. `mogon/submit.sh` does both and checks them against the runs behind the report; `runs/ACCEPTED` marks success.
 
 **Checks passed locally:**
 

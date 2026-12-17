@@ -31,7 +31,7 @@ def main(run, case='tgt_segment_TrtT', fold=1, *features):
              ('tgt', 'segment', 'log_TrtT'), ('tgt', 'token', 'log_Dur'), ('tgt', 'segment', 'log_Dur')]
     task = cases.index((side, level, label)) * 10 + int(fold) - 1          # result set 'all'
     os.environ.update(LIM_MODE='cv', LIM_TASK=str(task), LIM_OUT='.', LIM_SAMPLE='full', LIM_MGPT_EOS='0')
-    nb = json.loads((HERE / 'notebooks' / 'result-analysis.debug.ipynb').read_text(encoding='utf-8'))
+    nb = json.loads((HERE / 'result-analysis_debug.ipynb').read_text(encoding='utf-8'))
     ns = {'__name__': '__main__'}
     for cell in (0, 9, 10, 14, 15):
         exec(compile(''.join(nb['cells'][cell]['source']), f'cell{cell}', 'exec'), ns)

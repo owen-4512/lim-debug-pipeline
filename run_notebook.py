@@ -3,12 +3,14 @@
 The authors' notebook was run out of order (e.g. cell 24 uses `sigfig` from cell 29), so cells
 are executed in an explicit dependency order in one namespace. Nothing is executed that is not
 in the notebook file; the runner only sets the configuration (environment variables), checks
-input hashes, provides the three constants the notebook imports from src/train_util.py, and
+input hashes, provides the three constants the notebook imports from src_debug/train_util.py, and
 records what ran.
 
-  python run_notebook.py --notebook notebooks/result-analysis.debug.ipynb --mode cv --task 17 \
-      --features V10 --out RUN/debug_full --translog translog.json --tables tables --sample full
-  python run_notebook.py ... --mode summary
+  python run_notebook.py --mode cv --task 17 --out runs/DEBUG_full        (tasks 0-239)
+  python run_notebook.py --mode summary --out runs/DEBUG_full --tables TABLES
+
+Defaults: result-analysis_debug.ipynb, features in attention-norm_debug/, full sample. The paired
+sample needs --sample paired --reference DIR, with DIR from make_paired_reference.py.
 """
 import argparse
 import ast
@@ -67,17 +69,17 @@ def train_util_shim(path):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument('--notebook', required=True)
+    p.add_argument('--notebook', default=str(HERE / 'result-analysis_debug.ipynb'))
     p.add_argument('--mode', choices=('cv', 'summary'), required=True)
     p.add_argument('--task', type=int, default=-1)
-    p.add_argument('--features', required=True, help='directory with nllb-features-{grain}.tsv')
+    p.add_argument('--features', default=str(HERE / 'attention-norm_debug'), help='directory with nllb-features-{grain}.tsv')
     p.add_argument('--out', required=True)
-    p.add_argument('--translog', required=True)
+    p.add_argument('--translog', default=str(HERE / 'author' / 'data' / 'translog.json'))
     p.add_argument('--tables', default='', help='CRITT tables root (Figure 6 POS)')
     p.add_argument('--reference', default='', help='published TSV directory (paired sample)')
     p.add_argument('--sample', choices=('full', 'paired'), default='full')
     p.add_argument('--mgpt-eos', action='store_true', help='sensitivity path: mGPT WT with EOS boundary')
-    p.add_argument('--train-util', default=str(HERE / 'author' / 'train_util.py'))
+    p.add_argument('--train-util', default=str(HERE / 'src_debug' / 'train_util.py'))
     p.add_argument('--expect', help='JSON {path: sha256} that the inputs must match')
     a = p.parse_args()
 

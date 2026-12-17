@@ -1,80 +1,65 @@
-# Mogon 运行手册（2026-12-09 版：E11 + N3 合并口径）
+# Mogon 运行手册
 
 <p align="right"><a href="RUNBOOK.md"><kbd>English</kbd></a> <kbd><b>中文</b></kbd></p>
 
-运行结果（`runs/`）和 `local/` 中的脚本不在本仓库中。
+`mogon/submit.sh` 运行整条 debug 流水线：提取全部会话，DEBUG/paired 和 DEBUG/full 的交叉验证、汇总，最后与报告所用的运行（2026-12-10）核对验收。运行结果不在本仓库中。第 4–6 节是已经完成的诊断。
 
-本包在 `lim_debug_patched_20261207` 之上只加两处修正，只重跑受影响的部分：
+## 0. Mogon 上的前提
 
-| 修正 | 内容 | 重跑什么 |
+| `lim_ablation_runs/` 中的目录 | 用途 | 在别处时 |
 |---|---|---|
-| E11 | zh/ja 目标侧：NLLB 逐词编码时非首词不加 `▁`；mGPT 不加空格；zh/ja 的 WT 不做词界移位（WT = 原始子词求和） | 只重提 zh/ja 会话（约 31% 的行），拼回 V10，得到 V11 |
-| N3 | 分语向筛选改为合并口径（十折测试行合计 > 1000，每折训练行 > 500），按规则通过的语向全部分析：da-en、en-da、en-de、en-es、en-hi、en-zh；比较数 742（7 个范围 × 106） | DEBUG/paired、DEBUG/full 两个配置的 CV |
+| `lim_debug_patched_20261209/runs` | `V11`、`DEBUG_paired`、`DEBUG_full`：验收的参照 | `LIM_DONE_RUNS=<路径>` |
+| `lim_debug_patched_20261207` | `runs/V10`、`runs/AUTHOR_paired`、`runs/DEBUG_{paired,full}`：与 AUTHOR 和 V10 对比 | `LIM_PREV=<路径>` |
 
-不重跑：AUTHOR/paired（buggy notebook 未变，哈希仍为 `e6d8e5d9…`）、XCHECK-V09、DEBUG-EOS。上一轮 EOS 路径没有改变任何比较的分类；加了 E11 后，zh/ja 的 EOS 列也等于原始和。如需再跑 EOS，在 `mogon/common.sh` 的 `CONFIGS` 里加一行 `"DEBUG-EOS/paired|debug|$V11|paired|1"`。
+两者都只读。本包放在新目录中，不会覆盖已完成的运行。
 
-## 0. 前提
+## 1. 上传与环境
 
-上一轮的包在 Mogon 上，且包含：
-
-- `runs/V10/`（`GATE_PASSED`、`SHA256SUMS`）
-- `runs/AUTHOR_paired`、`runs/DEBUG_paired`、`runs/DEBUG_full`（各有 `SUMMARY_DONE`）
-
-默认位置是 `lim_ablation_runs/lim_debug_patched_20261207`。如果在别处，提交时加 `LIM_PREV=<路径>`。V10 只读不写，每个作业都会先核对它的哈希。
-
-## 1. 上传与环境（登录节点）
-
-直接沿用上一轮的环境，不重装包：GPU 作业用同一个 venv（`common.sh` 的 `VENV`），CPU 作业用上一轮的 `deps.env`（绝对路径：上一轮的 `python-deps` 加 lim_final 的依赖目录）。
+在本地电脑的仓库目录中：
 
 ```bash
-cd $LIM_ROOT/lim_debug_patched_20261209
-cp ../lim_debug_patched_20261207/mogon/deps.env mogon/deps.env
+git archive --format=tar.gz --prefix=lim_debug_pipeline/ -o ../lim_debug_pipeline.tar.gz HEAD
+scp ../lim_debug_pipeline.tar.gz LOGIN_NODE:$LIM_ROOT/
 ```
 
-（只有在上一轮环境不可用时才运行 `mogon/setup_env.sh`。）
+在登录节点上（沿用已完成运行的环境）：
+
+```bash
+cd $LIM_ROOT
+tar xzf lim_debug_pipeline.tar.gz && cd lim_debug_pipeline
+cp ../lim_debug_patched_20261209/mogon/deps.env mogon/deps.env
+```
+
+（只有在该环境不可用时才运行 `mogon/setup_env.sh`。）
 
 ## 2. 提交
 
 ```bash
-bash mogon/submit.sh        # MAX_PARALLEL=100 为默认值
+bash mogon/submit.sh        # 24 个 CV 作业，每个 20 个任务；PACKED_JOBS=12 时作业更少、更长
 ```
 
 | 作业 | 分区 | 内容 | 依赖 |
 |---|---|---|---|
-| `lim_extract` 0–2 | a40 GPU | `src_debug/nmt_attention.py --only_tgt_langs zh ja`，三个粒度，写到 `runs/V11_zhja/` | — |
-| `lim_gate` | ki-smallcpu | `splice_extraction.py`：把 zh/ja 行按位置换进 V10，得到 `runs/V11/`；`check_extraction.py`：V11 对 V10 的闸门 | extract |
+| `lim_extract` 0–2 | a40 GPU | `src_debug/nmt_attention.py`，三个粒度，写到 `attention-norm_debug/` | — |
+| `lim_gate` | ki-smallcpu | `check_extraction.py`：与已完成的 V11 核对；`make_paired_reference.py` | extract |
 | `lim_cv` | ki-smallcpu | DEBUG/paired、DEBUG/full，480 个任务 | gate |
 | `lim_summary` | ki-smallcpu | 每个配置一次 | cv |
-| `lim_compare` | ki-smallcpu | 与 AUTHOR/paired、DEBUG-V10/{paired,full} 对比 | summary |
+| `lim_compare` | ki-smallcpu | 与 AUTHOR/paired 和 V10 对比；`check_results.py`：与已完成的运行核对 | summary |
 
-`submit.sh` 可以重复执行，已完成的步骤会被跳过。
+`submit.sh` 可以重复执行：已完成的步骤和任务会跳过，仍在队列里的作业不会重复提交。如果显示 `NOT SUBMITTED`（`Resource temporarily unavailable`：集群作业总数接近 `MaxJobCount`），稍后再运行一次。
 
-**报 `Resource temporarily unavailable` 时：** 集群作业总数接近 `MaxJobCount`（2026-12-10：上限 10000，已占 9929），480 个任务的数组放不下。闸门通过后改用：
+**闸门**要求行和顺序相同、标签相同、全部模型特征在 rtol 1e-5 内相等，并报告文件是否逐字节相同（V10 对 V09 时是相同的）。闸门不通过，CV 作业就不会开始。
 
-```bash
-bash mogon/submit_packed.sh   # 默认 24 个 CV 作业，每个依次跑 20 个任务；PACKED_JOBS=12 可再减少
-```
+**验收通过**的标志是 `runs/ACCEPTED`：特征以及两个样本的全部 742 项比较都与报告所用的相同。
 
-`cv_packed.sbatch` 对每个任务原样调用 `cv.sbatch`，计算内容不变。脚本可以重复执行：已完成的任务会跳过，仍在队列里的作业不会重复提交。
-
-**闸门（`runs/V11/regression_gate.json`）要求：**
-
-- 所有行的身份和顺序与 V10 相同；`tgt_token_ids` 只允许在 zh/ja 行变化（它是子词位置）。
-- 行为标签和 posq 全部相同。
-- 其他语言的所有数值列不变。
-- zh/ja 行的源侧列不变：编码器注意力、mGPT 源侧 surprisal。
-- zh/ja 行 WT = 原始和：`xent = xent_raw`，`tgt_surp = tgt_surp_eos = tgt_surp_raw`，`xmi = xmi_eos = xmi_raw`。两边是同一个和，但经由两条 GPU float32 计算路径得到（CrossEntropyLoss 与 logsumexp − gather）；第一次提交（作业 934840）中最大差为 5.8e-6，原先 1e-6 的容差使闸门失败，现改为 atol 1e-5，且每组的最大差写入 `regression_gate.json`（`*_max_abs_diff_zhja`）。
-- zh/ja 目标侧缺失值不多于 V10。
-
-报告中另外给出 zh/ja 每行 NLLB 子词数，以及各目标侧列在 V10 与 V11 之间的均值和相关。
-
-**paired 样本的归属（2026-12-10 修正）：** paired 样本按 10 个身份列与发表的 TSV 匹配，其中包括 `tgt_token_ids`；E11 改了 zh/ja 行的这一列，所以第一轮 DEBUG/paired（作业 937494）几乎丢掉了全部 zh/ja 行，en-zh 没通过筛选，只有 636 项比较。该结果作废。现由 `make_paired_reference.py` 按 V10 的身份判断归属，再用 V11 的身份写出清单 `runs/V11_paired_reference/`，作为 DEBUG/paired 的 `--reference`。notebook 未改，DEBUG/full 不使用 reference，不受影响。V10 特征加模拟的 E11 位置变化的本地测试：修正前 636 项，修正后 742 项，样本与 V10 的 paired 逐行相同。
+**paired 样本的归属：** paired 样本按 10 个身份列与发表的 TSV 匹配，其中包括 `tgt_token_ids`。E11 改了目标语言为 zh/ja 的行的这一列，所以这些行按其余九列匹配。（2026-12-10 的第一轮 DEBUG/paired，作业 937494，没有这样做，几乎丢掉了全部 zh/ja 行，只有 636 项比较。该结果作废。）
 
 ## 3. 结果
 
 | 路径 | 内容 |
 |---|---|
-| `runs/V11/regression_gate.json`, `runs/V11/splice_report.json` | 闸门与拼接报告 |
+| `attention-norm_debug/check.json` | 闸门报告 |
+| `runs/ACCEPTED` | 全部验收通过后写出 |
 | `runs/DEBUG_{paired,full}/comparisons.tsv` | notebook 自己算出的 742 项比较 |
 | `runs/DEBUG_{paired,full}/logs/summary_status.json` | 图单元状态；cell 40 的输出里有每个语向逐折测试行数 |
 | `runs/comparison/counts.tsv` | 各配置的比较数、具资格数、显著数 |

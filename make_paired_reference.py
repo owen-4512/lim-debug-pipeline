@@ -1,16 +1,16 @@
-"""Paired-sample membership for features whose token positions changed (E11).
+"""Paired sample: the rows of the debug extraction that the authors also published.
 
 The debug notebook keeps a row in the paired sample if its ten identity columns also occur in the
-published TSV (LIM_REFERENCE). E11 changes one of them, tgt_token_ids, in the zh/ja rows of V11, so
-matched directly against the published TSVs those rows drop out of the sample (first Mogon run of
-2026-12-10: DEBUG/paired lost en-zh, 636 instead of 742 comparisons).
+TSV directory given as LIM_REFERENCE. E11 changes one of them, tgt_token_ids, in the rows with a zh/ja
+target, so matched directly against the published TSVs those rows would drop out of the sample. They
+are therefore matched on the other nine columns. A few published zh/ja rows share those nine columns;
+then all rows with them are members. (2026-12-17: the same rows as with the identities from before E11,
+88,156 / 88,079 / 4,630.)
 
-Membership is therefore decided with the V10 identities (V10 and V11 have the same rows in the same
-order; the gate checks this) and written with the V11 identities: OUT_DIR holds, per grain, the ten
-identity columns of every V11 row whose V10 counterpart is published. The notebook is unchanged and
-reads OUT_DIR as its reference. Rows of other languages are unaffected.
+OUT_DIR holds, per grain, the ten identity columns of every member row. The notebook is unchanged and
+reads OUT_DIR as its reference.
 
-Usage: python make_paired_reference.py V11_DIR V10_DIR PUBLISHED_DIR OUT_DIR
+Usage: python make_paired_reference.py FEATURES_DIR PUBLISHED_DIR OUT_DIR
 """
 import csv
 import json
@@ -22,6 +22,7 @@ import pandas as pd
 GRAINS = ('token-segment', 'segment-token', 'sentence-sentence')
 META = ['src_lang', 'tgt_lang', 'study', 'session_id', 'src_tokens', 'tgt_tokens', 'src_segid', 'tgt_segid',
         'src_token_ids', 'tgt_token_ids']
+E11_LANGS = ('zh', 'ja')
 
 
 def read(directory, grain):   # same parser and columns as the notebook's lim_in_reference
@@ -29,29 +30,38 @@ def read(directory, grain):   # same parser and columns as the notebook's lim_in
                        quoting=csv.QUOTE_NONE, usecols=META)[META]
 
 
-def main(new_dir, old_dir, published_dir, out_dir):
+def rows(path):   # raw lines, blank ones (sessions without output rows) included
+    with open(path, encoding='utf-8', newline='') as f:
+        lines = f.read().split('\n')
+    if lines and lines[-1] == '':
+        lines.pop()
+    return lines
+
+
+def members(new, published):
+    def found(columns):
+        return pd.MultiIndex.from_frame(new[columns]).isin(pd.MultiIndex.from_frame(published[columns]))
+    e11 = new['tgt_lang'].isin(E11_LANGS).to_numpy()
+    return (found(META[:-1]) & e11) | (found(META) & ~e11)
+
+
+def main(features_dir, published_dir, out_dir):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     report = {}
     for grain in GRAINS:
-        new, old, published = read(new_dir, grain), read(old_dir, grain), read(published_dir, grain)
-        same = META[:-1]
-        if len(new) != len(old) or not new[same].equals(old[same]):
-            raise SystemExit(f'{grain}: rows of {new_dir} and {old_dir} differ')
-        keys = {name: pd.MultiIndex.from_frame(d) for name, d in (('new', new), ('old', old), ('published', published))}
-        for name, key in keys.items():
-            if not key.is_unique:
-                raise SystemExit(f'{grain}: duplicate row identity ({name})')
-        member = keys['old'].isin(keys['published'])
-        direct = keys['new'].isin(keys['published'])
+        new, published = read(features_dir, grain), read(published_dir, grain)
+        key = pd.MultiIndex.from_frame(new)
+        if not key.is_unique:
+            raise SystemExit(f'{grain}: duplicate row identity')
+        member = members(new, published)
         path = out_dir / f'nllb-features-{grain}.tsv'
         new[member].to_csv(path, sep='\t', index=False, quoting=csv.QUOTE_NONE, lineterminator='\n')
         back = pd.MultiIndex.from_frame(read(out_dir, grain))
-        if not (keys['new'].isin(back) == member).all() or len(back) != member.sum():
+        if not (key.isin(back) == member).all() or len(back) != member.sum():
             raise SystemExit(f'{grain}: membership not reproduced from {path}')
-        lang = new['tgt_lang']
-        report[grain] = dict(rows=len(new), paired=int(member.sum()), paired_by_tgt_lang=lang[member].value_counts().to_dict(),
-                             direct_match_by_tgt_lang=lang[direct].value_counts().to_dict())
+        report[grain] = dict(rows=len(new), published=len(published), paired=int(member.sum()),
+                             paired_by_tgt_lang=new['tgt_lang'][member].value_counts().to_dict())
     (out_dir / 'report.json').write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps(report, indent=2))
 

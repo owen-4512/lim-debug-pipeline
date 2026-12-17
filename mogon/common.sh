@@ -1,20 +1,19 @@
 # Shared paths and settings, sourced by every job script. PKG is this package's root on Mogon.
-: "${PKG:?PKG must point to the lim_debug_patched_20261209 directory}"
+: "${PKG:?PKG must point to this package}"
 LIM_ROOT=$LIM_ROOT
 FIRST=$LIM_ROOT/first_batch_20261128_232542             # frozen inputs registered for all ablations
-REFERENCE=$FIRST/frozen/reference                         # published feature TSVs (AUTHOR run, paired sample)
+REFERENCE=$FIRST/frozen/reference                         # published feature TSVs (attention-norm/ of the authors)
 TRANSLOG=$FIRST/frozen/data/translog.json
 TABLES=$FIRST/frozen/tables
-PREV=${LIM_PREV:-$LIM_ROOT/lim_debug_patched_20261207}    # previous package: V10 and its finished runs
+PREV=${LIM_PREV:-$LIM_ROOT/lim_debug_patched_20261207}    # 12-07 package: V10 and the AUTHOR run
+DONE_RUNS=${LIM_DONE_RUNS:-$LIM_ROOT/lim_debug_patched_20261209/runs}   # finished debug runs behind the report (acceptance checks)
 V10=$PREV/runs/V10                                        # frozen V10 features (GATE_PASSED, SHA256SUMS)
 V08_WORKFLOW=$LIM_ROOT/b3_v08_wnb2bu2g/code/workflow.py   # verify --models
 MODELS=$LIM_MODELS
 VENV=$LIM_VENV
 RUNS=$PKG/runs
-E11_LANGS="zh ja"                                         # target languages re-extracted by E11
-PART=$RUNS/V11_zhja                                       # E11 extraction of the zh/ja sessions only
-V11=$RUNS/V11                                             # V10 with its zh/ja rows replaced (splice_extraction.py)
-PAIRED_REF=$RUNS/V11_paired_reference                     # paired sample in V11 identities (make_paired_reference.py)
+V11=$PKG/attention-norm_debug                             # debug features, written by extract.sbatch
+PAIRED_REF=$RUNS/paired_reference                         # paired sample (make_paired_reference.py)
 N_TASKS=240
 
 # name | notebook | features | sample | mGPT EOS path
@@ -59,15 +58,12 @@ lim_check_v10() {    # V10 is read, never written: it must still be the frozen c
     (cd "$V10" && sha256sum --check --quiet SHA256SUMS)
 }
 
-lim_paired_reference() {   # E11 changed tgt_token_ids of zh/ja rows: decide paired membership through V10
-    [[ ! -e $PAIRED_REF/DONE ]] || return 0
-    (lim_cpu_env && python "$PKG/make_paired_reference.py" "$V11" "$V10" "$REFERENCE" "$PAIRED_REF" && touch "$PAIRED_REF/DONE")
-}
-
 lim_config() {   # sets NAME NOTEBOOK FEATURES SAMPLE EOS OUT RUN_ARGS for config index $1
     IFS='|' read -r NAME NOTEBOOK FEATURES SAMPLE EOS <<< "${CONFIGS[$1]:?unknown config $1}"
     OUT=$RUNS/${NAME//\//_}
-    RUN_ARGS=(--notebook "$PKG/notebooks/result-analysis.$NOTEBOOK.ipynb" --features "$FEATURES" --out "$OUT"
+    local nb=$PKG/result-analysis_debug.ipynb
+    [[ $NOTEBOOK != buggy ]] || nb=$PKG/notebooks/result-analysis.buggy.ipynb
+    RUN_ARGS=(--notebook "$nb" --features "$FEATURES" --out "$OUT"
               --translog "$TRANSLOG" --tables "$TABLES" --sample "$SAMPLE")
     if [[ $SAMPLE == paired ]]; then
         if [[ $FEATURES == "$V11" ]]; then RUN_ARGS+=(--reference "$PAIRED_REF"); else RUN_ARGS+=(--reference "$REFERENCE"); fi

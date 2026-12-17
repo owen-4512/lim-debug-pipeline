@@ -20,7 +20,7 @@ for ((i = ${SLURM_ARRAY_TASK_ID:?}; i < SUM_TOTAL; i += ${SUM_JOBS:?})); do
     marker=$SUM_OUT/tasks/DONE_$(printf %03d "$SUM_CV")
     if [[ -e $marker ]]; then echo "ALREADY DONE $SUM_NAME task $SUM_CV"; continue; fi
     echo "RUN $SUM_NAME task $SUM_CV"
-    if python "$PKG/run_notebook.py" --notebook "$PKG/notebooks/result-analysis.debug.ipynb" --mode cv --task "$SUM_CV" \
+    if python "$PKG/run_notebook.py" --notebook "$PKG/result-analysis_debug.ipynb" --mode cv --task "$SUM_CV" \
         --features "$SUMC/features/$SUM_COND" --reference "$SUMC/reference/$SUM_NAME" --sample paired \
         --translog "$TRANSLOG" --out "$SUM_OUT"; then
         mkdir -p "$SUM_OUT/tasks" && touch "$marker"

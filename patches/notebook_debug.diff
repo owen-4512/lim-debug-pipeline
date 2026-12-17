@@ -1,5 +1,5 @@
 --- author/result-analysis.ipynb:cell0
-+++ notebooks/result-analysis.debug.ipynb:cell0
++++ result-analysis_debug.ipynb:cell0
 @@ -1,3 +1,240 @@
 +# ---- N0: run configuration, set by run_notebook.py through environment variables ----
 +import os, pickle, json
@@ -270,12 +270,12 @@
      data = {'src': {'token': tok_seg_df, 'segment': seg_tok_df.drop_duplicates(["study", "session_id", 'src_segid','src_token_ids']), 'sentence': sent_sent_df},
         'tgt': {'token': seg_tok_df, 'segment': tok_seg_df.drop_duplicates(["study", "session_id", 'src_segid','tgt_token_ids']), 'sentence': sent_sent_df}}
 --- author/result-analysis.ipynb:cell7
-+++ notebooks/result-analysis.debug.ipynb:cell7
++++ result-analysis_debug.ipynb:cell7
 @@ -1 +1 @@
 -data = get_data('attention-norm', standardize=False)
 +data = get_data(LIM['features'], standardize=False)  # N0
 --- author/result-analysis.ipynb:cell10
-+++ notebooks/result-analysis.debug.ipynb:cell10
++++ result-analysis_debug.ipynb:cell10
 @@ -13,11 +13,11 @@
              l2_penalty = L2(0.01)
              mdf = md.fit(method=["lbfgs"], fe_pen=l2_penalty)
@@ -291,7 +291,7 @@
 -                'conf_int': mdf.conf_int()}
 +                'conf_int': mdf.conf_int(), 'converged': lim_ok}  # N0: convergence recorded
 --- author/result-analysis.ipynb:cell11
-+++ notebooks/result-analysis.debug.ipynb:cell11
++++ result-analysis_debug.ipynb:cell11
 @@ -1,4 +1,5 @@
  rng = np.random.default_rng(seed=44)
 -random_seqs = rng.permutation(data['src']['token']['src_seq_id'].unique())
@@ -300,7 +300,7 @@
  trains, tests = [], []
  nseqs = len(random_seqs)
 --- author/result-analysis.ipynb:cell12
-+++ notebooks/result-analysis.debug.ipynb:cell12
++++ result-analysis_debug.ipynb:cell12
 @@ -1,12 +1,10 @@
  kfold = 10
 -foldsize = nseqs//kfold
@@ -318,7 +318,7 @@
      trains.append(train_dt)
      tests.append(test_dt)
 --- author/result-analysis.ipynb:cell14
-+++ notebooks/result-analysis.debug.ipynb:cell14
++++ result-analysis_debug.ipynb:cell14
 @@ -2,7 +2,7 @@
      for side in all_res:
          for level in all_res[side]:
@@ -329,7 +329,7 @@
                      all_res[side][level][label][k].append(v)
      return all_res
 --- author/result-analysis.ipynb:cell15
-+++ notebooks/result-analysis.debug.ipynb:cell15
++++ result-analysis_debug.ipynb:cell15
 @@ -2,13 +2,16 @@
      md, control_md = res['md'], control_res['md']
      test_lb = test.dropna(subset=[label])
@@ -354,7 +354,7 @@
 +    res['test_groups'] = list(test_lb['canonical_src_seq_id'])  # N6: source sentence of each score
      return llh_delta, llh, control_llh
 --- author/result-analysis.ipynb:cell16
-+++ notebooks/result-analysis.debug.ipynb:cell16
++++ result-analysis_debug.ipynb:cell16
 @@ -1,28 +1,47 @@
  import warnings
  warnings.filterwarnings('ignore')
@@ -414,7 +414,7 @@
 +    all_results = cross_validate(trains, tests, control_features, features)
 +    lim_save('all', all_results)
 --- author/result-analysis.ipynb:cell17
-+++ notebooks/result-analysis.debug.ipynb:cell17
++++ result-analysis_debug.ipynb:cell17
 @@ -6,4 +6,7 @@
  att_features['tgt'].remove('tgt_surp')
  att_features['tgt'].remove('xent')
@@ -425,7 +425,7 @@
 +                                          base_features=control_features)  # N1
 +    lim_save('surp', surp_control_results)
 --- author/result-analysis.ipynb:cell18
-+++ notebooks/result-analysis.debug.ipynb:cell18
++++ result-analysis_debug.ipynb:cell18
 @@ -7,6 +7,7 @@
                      for i in range(len(ress)):
                          if 'test_llh_delta_surp' not in surp_control_results[side][level][label][gp][i]:
@@ -437,7 +437,7 @@
 +                            r['converged_surp'], r['converged'] = r['converged'], r['converged_base']
                          
 --- author/result-analysis.ipynb:cell21
-+++ notebooks/result-analysis.debug.ipynb:cell21
++++ result-analysis_debug.ipynb:cell21
 @@ -1,6 +1,6 @@
  ## save results
  import statsmodels.api as sm
@@ -467,7 +467,7 @@
 +lpair_results = lim_load('lpair')
 +lpair_surp_results = lim_load('lpair_surp')
 --- author/result-analysis.ipynb:cell24
-+++ notebooks/result-analysis.debug.ipynb:cell24
++++ result-analysis_debug.ipynb:cell24
 @@ -23,6 +23,7 @@
  llh_delta = get_metric_vals(all_results, 'test_llh_delta', concat_values=True)
  llh_delta_surp_control = get_metric_vals(surp_control_results, 'test_llh_delta', concat_values=True)
@@ -502,7 +502,7 @@
  
          ax.set_xlabel('')
 --- author/result-analysis.ipynb:cell26
-+++ notebooks/result-analysis.debug.ipynb:cell26
++++ result-analysis_debug.ipynb:cell26
 @@ -10,10 +10,12 @@
              res = lpair_surp_results[lpair]
              llh_delta_surp_control = get_metric_vals(res, 'test_llh_delta', concat_values=True)
@@ -550,7 +550,7 @@
              
              if col_id == 2:
 --- author/result-analysis.ipynb:cell28
-+++ notebooks/result-analysis.debug.ipynb:cell28
++++ result-analysis_debug.ipynb:cell28
 @@ -4,7 +4,7 @@
      return np.mean(x, axis=axis) - np.mean(y, axis=axis)
  
@@ -575,7 +575,7 @@
                          sigfig[side][level][label][ft.replace('control+', '')] = permutation_test(
                              (ft_vals, control_vals), statistic=statistic, permutation_type='samples', alternative='greater', random_state=rng, n_resamples=1000)
 --- author/result-analysis.ipynb:cell29
-+++ notebooks/result-analysis.debug.ipynb:cell29
++++ result-analysis_debug.ipynb:cell29
 @@ -1,9 +1,9 @@
  llh = get_metric_vals(all_results, 'test_llh_delta')
 -sigfig = get_delta_sigfig(llh)
@@ -590,7 +590,7 @@
 -surp_sigfig_surp = get_delta_sigfig(surp_llh_surp)
 +surp_sigfig_surp = get_delta_sigfig(surp_llh_surp, extra=lim_extra(surp_control_results, 'converged_surp'))
 --- author/result-analysis.ipynb:cell33
-+++ notebooks/result-analysis.debug.ipynb:cell33
++++ result-analysis_debug.ipynb:cell33
 @@ -1,4 +1,5 @@
  # fig, axes = plt.subplots(30,1, figsize=(2, 45), sharey=False, sharex=False)
 +from matplotlib.patches import Patch  # N0: used below but never imported
@@ -617,7 +617,7 @@
                  plt.xticks([])
                  ax.yaxis.tick_right()
 --- author/result-analysis.ipynb:cell40
-+++ notebooks/result-analysis.debug.ipynb:cell40
++++ result-analysis_debug.ipynb:cell40
 @@ -34,5 +34,30 @@
                          return False
      return True
@@ -652,7 +652,7 @@
 +lang_pairs = set(filter(lambda x: lim_filter_pooled(x, threshold=100), sorted(lang_pairs)))
 +print('language pairs analysed (N3, pooled filter):', sorted(lang_pairs))
 --- author/result-analysis.ipynb:cell41
-+++ notebooks/result-analysis.debug.ipynb:cell41
++++ result-analysis_debug.ipynb:cell41
 @@ -1,9 +1,13 @@
  from sklearn.linear_model import LinearRegression
  
@@ -673,7 +673,7 @@
 +    return {'test_llh': llh, 'params': dict(zip(features, reg.coef_)), 'md': reg, 'test_index': list(test.index),
 +            'test_groups': list(test['canonical_src_seq_id']), 'converged': True}  # N0
 --- author/result-analysis.ipynb:cell42
-+++ notebooks/result-analysis.debug.ipynb:cell42
++++ result-analysis_debug.ipynb:cell42
 @@ -1,9 +1,9 @@
 -def cross_validate_by_langpairs(lang_pairs, trains, tests, control_features, features):
 +def cross_validate_by_langpairs(lang_pairs, trains, tests, control_features, features, result_set='lpair', base_features=None):
@@ -719,7 +719,7 @@
 +    lpair_results = cross_validate_by_langpairs(lang_pairs, trains, tests, control_features, features)
 +    lim_save('lpair', lpair_results)
 --- author/result-analysis.ipynb:cell43
-+++ notebooks/result-analysis.debug.ipynb:cell43
++++ result-analysis_debug.ipynb:cell43
 @@ -1 +1,4 @@
 -# lpair_surp_results = cross_validate_by_langpairs(lang_pairs, trains, tests, surp_control_features, att_features)
 +if LIM['mode'] == 'cv':  # N0
@@ -727,7 +727,7 @@
 +                                                    base_features=control_features)  # N1
 +    lim_save('lpair_surp', lpair_surp_results)
 --- author/result-analysis.ipynb:cell44
-+++ notebooks/result-analysis.debug.ipynb:cell44
++++ result-analysis_debug.ipynb:cell44
 @@ -1,11 +1,13 @@
 -# for lpair in lang_pairs:
 -#     for side in sides:
@@ -754,7 +754,7 @@
 +                                r = lpair_surp_results[lpair][side][level][label][gp][i]
 +                                r['converged_surp'], r['converged'] = r['converged'], r.get('converged_base', True)
 --- author/result-analysis.ipynb:cell45
-+++ notebooks/result-analysis.debug.ipynb:cell45
++++ result-analysis_debug.ipynb:cell45
 @@ -2,10 +2,10 @@
  lpair_sigfig, lpair_sigfig_surp, lpair_sigfig_control = {}, {}, {}
  for lpair in lang_pairs:
@@ -770,7 +770,7 @@
 -    lpair_sigfig_surp[lpair] = get_delta_sigfig(lpair_llh_delta_surp[lpair])
 +    lpair_sigfig_surp[lpair] = get_delta_sigfig(lpair_llh_delta_surp[lpair], extra=lim_extra(lpair_surp_results[lpair], 'converged_surp'))
 --- author/result-analysis.ipynb:cell46
-+++ notebooks/result-analysis.debug.ipynb:cell46
++++ result-analysis_debug.ipynb:cell46
 @@ -1,8 +1,10 @@
  lpair_llh_delta, lpair_llh_delta_surp, lpair_llh_delta_control = {}, {}, {}
 +lpair_llh_groups = {}  # N8
@@ -814,7 +814,7 @@
  
              if row_id == 0:
 --- author/result-analysis.ipynb:cell49
-+++ notebooks/result-analysis.debug.ipynb:cell49
++++ result-analysis_debug.ipynb:cell49
 @@ -1,10 +1,33 @@
 -from lxml import etree
 +# N11: the authors' TPR-DB/multiLing-src/T*.src XML files are not available. Part of speech
@@ -863,7 +863,7 @@
 +# N10: rows without a POS stay here; figures 6a/6b drop them after any allocation
  # sdf['POS'] = sdf[['text', 'src_tokens', 'src_segid']].apply(lambda x: text_token_pos[int(x[0][-1])][f'{x[1]}_{int(x[2]+1)}'], axis=1)
 --- author/result-analysis.ipynb:cell50
-+++ notebooks/result-analysis.debug.ipynb:cell50
++++ result-analysis_debug.ipynb:cell50
 @@ -3,7 +3,7 @@
  fig, axes = plt.subplots(1, len(fts), figsize=(9, 3.5), sharey=True, sharex=False, constrained_layout=True, gridspec_kw={'wspace':0.0})
  
@@ -874,7 +874,7 @@
  tofunc_order = list(df[['POS', 'log_TrtS']].groupby('POS').mean().sort_values('log_TrtS').index)
  
 --- author/result-analysis.ipynb:cell51
-+++ notebooks/result-analysis.debug.ipynb:cell51
++++ result-analysis_debug.ipynb:cell51
 @@ -5,13 +5,14 @@
                           constrained_layout=True, gridspec_kw={'wspace':0.1})
  
@@ -896,7 +896,7 @@
  
  tofunc_order = list(df[['POS', 'log_Dur']].groupby('POS').mean().sort_values('log_Dur').index)
 --- author/result-analysis.ipynb:cell52
-+++ notebooks/result-analysis.debug.ipynb:cell52
++++ result-analysis_debug.ipynb:cell52
 @@ -8,15 +8,14 @@
  df = sdf[(sdf['log_Dur'].notnull()) &  (sdf['src_seq_id'] == sent)]
  
@@ -917,7 +917,7 @@
  
  df['src_mean_id'] = df['src_token_ids'].apply(lambda x: np.mean([int(i) for i in x.split('+')]))
 --- author/result-analysis.ipynb:cell54
-+++ notebooks/result-analysis.debug.ipynb:cell54
++++ result-analysis_debug.ipynb:cell54
 @@ -0,0 +1,23 @@
 +# N7: Benjamini-Hochberg and Holm over the planned comparisons (106 per scope: all + each language pair).
 +# Ineligible comparisons enter the adjustment with p = 1. Afterwards `.pvalue` holds the BH q
@@ -943,7 +943,7 @@
 +    x.pvalue = x.q_bh if (ok and x.mean > 0) else 1.0
 +print('eligible', int(lim_good.sum()), 'of', lim_n, '; BH q < .05 with positive gain:', sum(x.pvalue < .05 for x in lim_grid))
 --- author/result-analysis.ipynb:cell55
-+++ notebooks/result-analysis.debug.ipynb:cell55
++++ result-analysis_debug.ipynb:cell55
 @@ -0,0 +1,29 @@
 +# N0: comparison table of this run, one row per planned comparison (106 per scope).
 +lim_surp = {'src': 'src_surp', 'tgt': 'xent'}

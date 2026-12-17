@@ -2,21 +2,27 @@
 
 <p align="right"><a href="PATCHES.md"><kbd>English</kbd></a> <kbd><b>中文</b></kbd></p>
 
-## 0. 2026-12-09 版的变化（相对 `lim_debug_patched_20261207`）
+## 0. 版本
 
-只加两处修正，其余补丁、文件和哈希不变。运行方式见 [mogon/RUNBOOK.zh.md](mogon/RUNBOOK.zh.md)。
+**2026-12-17：合并为一条流水线。** 此前 debug 特征分两步得到：先用 E1–E10 提取全部会话（V10），再用 E11 重新提取目标语言为 zh/ja 的会话，拼回 V10（V11）。现在 `src_debug/` 一次完成。中间版本 `src_v08/`、`build_src_debug.py` 和 `splice_extraction.py` 已删除；报告所用的原代码在提交 `b57229c` 中。
 
-**E11：zh/ja 不加人工词界标记**（`build_src_debug.py`，差异见 `patches/extraction_v10_to_v11_E11.diff`）
+- E11 只作用于目标侧，与 V11 一致。两步版的代码如果直接用于全部会话，还会作用于 zh **源句**（zh-pt，MS13 研究：34 个会话，占 1.3–1.8% 的行），得到的特征就与报告所用的不同。因此 zh 源句仍带人工的 `▁`（见第 4 节）。
+- `result-analysis_debug.ipynb` 与报告所用的 notebook 逐字节相同（sha256 `8d47d99e…`），只是换了名字。
+- `make_paired_reference.py` 不再需要 V10，写出的清单与报告所用的逐字节相同。
+- 合并后的核对见第 5 节。
+
+**2026-12-09：E11 与合并口径的 N3**，相对 `lim_debug_patched_20261207`：
+
+**E11：zh/ja 不加人工词界标记**（2026-12-09 运行时的差异见 `patches/extraction_v10_to_v11_E11.diff`）
 
 - 作者原码 `data_util.py` 的 `tokenize_sequence` 对每个 CRITT 词单独调用 NLLB 分词器，每个词前都会加 `▁`。中文、日文书写时不加空格，所以这是人工的词界。
 - E11 对 zh/ja 仍然逐词编码，作者的词对齐（`get_rel_ids`）不变；但第一个词之后的词用关闭 Metaspace 前缀的分词器编码（`nospace_encoder`），只有句首词保留 `▁`，与整句输入一致。
 - mGPT（E10 的带空格输入）：zh/ja 不加空格。
 - WT：zh/ja 文本里没有词界标记，可移位的边界不存在，所以 zh/ja 的 WT 等于原始子词求和（`WTScorer.score(..., spaced=False)`）。这样也就不涉及 EOS：zh/ja 的 `*_eos` 列等于原始和。
-- `nmt_attention.py --only_tgt_langs zh ja` 只提取 zh/ja 会话；`splice_extraction.py` 把这些行按位置换进 V10，得到 V11。其他行由同一代码、同一批次生成，不受 E11 影响，闸门逐列核对。
 - 本地验证（`tests/test_e11.py`，transformers 4.57 与 5.9 都通过）：Translog 中 2983 个 zh 句、2868 个 ja 句，第一个词之后不再有词首 `▁`，没有词分不到子词；NLLB 子词数 zh 117,529 → 85,524，ja 112,369 → 85,999；da、de 的编码不变。
 - 仍然保留的差异：子词边界被迫落在 CRITT 词边界上（例如 ja 的 `こと|に` 不会合成 `ことに`）。与整句自然编码完全相同的句子，zh 约 36%，ja 约 4%。CRITT 词内的真实空格（例如 `マイル x`）保留其 `▁`。
 
-- paired 样本（2026-12-10 修正）：`tgt_token_ids` 是 paired 匹配用的身份列之一，E11 改了它，因此 V11 不能直接与发表的 TSV 匹配。`make_paired_reference.py` 按 V10 的行身份判断归属，写成 V11 身份的清单（`runs/V11_paired_reference/`）。修正前的 DEBUG/paired（636 项）作废。
+- paired 样本（2026-12-10 修正）：`tgt_token_ids` 是 paired 匹配用的身份列之一，E11 改了它，因此 V11 不能直接与发表的 TSV 匹配。`make_paired_reference.py` 对 zh/ja 行按其余九列匹配，写成 V11 身份的清单。修正前的 DEBUG/paired（636 项）作废。
 
 **N3：合并口径的语向筛选**（`build_notebooks.py`，cell 40、41、54、55）
 
@@ -25,6 +31,8 @@
 - 在 V10 上（paired 与 full 相同），count_thresh 的 6 个候选语向全部通过：da-en、en-da、en-de、en-es、en-hi、en-zh。作者的四个语向只是其原分折下的结果。比较数从 530 变为 742（7 个范围 × 106），BH 和 Holm 在 742 项上做。
 - da-en 有两折没有测试行（fold 2、6）。`linear_regression` 遇到空测试集时不再调用 `predict`，这一折不贡献得分（cell 41）。
 - buggy notebook 不变（哈希仍为 `e6d8e5d9…`）。
+
+## 1. 概况与文件
 
 本目录在作者原文件上打最小补丁，得到两套可运行的流水线：
 
@@ -36,33 +44,27 @@
 - **mGPT EOS 敏感性路径（DEBUG-EOS）**：mGPT 的 WT 词界集合加入 EOS，其余与 DEBUG 相同。
 - **交叉核验（XCHECK-V09）**：debug notebook 在 V09 特征上运行，与独立实现 `lim_final.py` 的 DEBUG 结果对比。
 
-所有补丁都由脚本生成，不手改：
-
-- 每处替换都必须恰好匹配一次，否则构建中止。
-- 构建前先核对源文件的哈希。
-
-## 1. 文件
+notebook 补丁由 `build_notebooks.py` 生成：每处替换都必须恰好匹配一次，并先核对作者 notebook 的哈希。提取层的补丁就在 `src_debug/` 里；`tests/test_patches.py` 核对它与作者原码的差异文件是否完整。
 
 | 路径 | 内容 |
 |---|---|
 | `author/author_src/` | 作者原提取代码，从 `lim_author_snapshot_mogon_20261118.tar.gz` 解出。与公开版相同，只有 `nmt_attention.py` 中一个变量的名字不同（`src_oologit` → `src_oologits`），不影响结果 |
 | `author/result-analysis.ipynb` | 在本地运行过的作者 notebook（sha256 `c0282350…`）。与公开版相比，多了 6 个安装和导入包的单元，运行输出也不同；分析代码相同 |
 | `author/train_util.py`, `author/data/translog.json`, `author/reference/*.tsv` | 作者原文件，与公开版相同 |
-| `src_v08/` | 冻结的 V08 提取代码（E1–E8 已在其中），三个粒度的副本相同 |
-| `build_src_debug.py` → `src_debug/` | 在 V08 上补 E2（新增部分）、E9、E10、E11 |
-| `build_notebooks.py` → `notebooks/result-analysis.{buggy,debug}.ipynb` | notebook 补丁 |
+| `src_debug/` | 作者的提取代码加 E1–E11；`train_util.py` 和 `data_correction.py` 未改 |
+| `build_notebooks.py` → `result-analysis_debug.ipynb`、`notebooks/result-analysis.buggy.ipynb` | notebook 补丁 |
 | `patches/extraction_author_to_debug.diff` | 作者原码到 `src_debug` 的全部提取层改动（E1–E11） |
-| `patches/extraction_v08_to_debug.diff` | V08 到 `src_debug` 的改动（E2 新增部分、E9、E10、E11） |
+| `patches/extraction_v10_to_v11_E11.diff` | 2026-12-09 运行时的 E11 |
 | `patches/notebook_{buggy,debug}.diff` | 两个 notebook 相对作者原 notebook 的改动 |
 | `run_notebook.py` | 按依赖顺序执行 notebook 单元：CV 模式执行单个任务，summary 模式做汇总 |
-| `check_extraction.py` | 回归闸门：本版为 V11 对 V10（12-07 版为 V10 对 V09） |
+| `check_extraction.py`、`check_results.py` | 验收：特征和结果与报告所用的对比 |
 | `compare_runs.py` | 有 bug 与无 bug 对比、EOS 敏感性、与 `lim_final` 交叉核验 |
 | `tests/` | 本地测试（见第 5 节） |
 | `mogon/` | Slurm 作业与运行手册（`mogon/RUNBOOK.zh.md`） |
 
 ## 2. 提取层补丁 E1–E10（E11 见第 0 节）
 
-E1–E8 是 V08 已经冻结的修复，`src_v08/` 与 `final_debug_20261203_SsnDzG0J/code/final_source/` 逐字节相同。`build_src_debug.py` 在 V08 之上只加下面带 ★ 的部分。
+E1–E8 在更早的 V08 代码（`final_debug_20261203_SsnDzG0J/code/final_source/`）中已有。带 ★ 的部分是 V08 之后加的。
 
 | 补丁 | 登记表措施 | 改动 |
 |---|---|---|
@@ -165,7 +167,7 @@ WT = raw − cost(词前边界) + cost(词后边界)
 
 ## 4. 未打补丁、在报告中写明的项
 
-- ~~zh/ja 的 NLLB 逐词编码带人工 `▁`~~：2026-12-09 版已由 E11 修正（见第 0 节）。
+- zh/ja 的 NLLB 逐词编码带人工 `▁`：目标侧已由 E11 修正（见第 0 节）。zh-pt（MS13）的 zh 源句没有修正，NLLB 和 mGPT 都是如此。
 - 交叉注意力用“预测该词时”的 query，自注意力用“读入该词后”的 query。这是定义选择。
 - 句子级拟合不在任务选择内，也没有用于任何图表。
 - `standardize` 实际传入 `False`（登记表 D3），不构成问题。
@@ -178,6 +180,12 @@ WT = raw − cost(词前边界) + cost(词后边界)
 - notebook 需要 pandas 2.x：它依赖 Series 的位置访问 `x[0]`，以及 `astype(str)` 把 NaN 变成 `'nan'`。`run_notebook.py` 遇到 pandas ≥ 3 会拒绝运行。
 - 在 Mogon 上，`mogon/setup_env.sh` 只把 pandas 2.3.3 装进 `python-deps/`。numpy、scipy、statsmodels、scikit-learn、wordfreq 沿用 `lim_final` 的版本。
 - 每个 run 的 `run_manifest.json` 记录输入哈希和包版本。同一 run 的 240 个任务必须一致，否则报错。
+
+**合并后流水线的本地核对（2026-12-17）：**
+
+- 句子级，全部会话，真实分词器：数据集交给模型的全部输入与两步流程相同（5,466 行），行身份、位置分位和标签与 V11 相同。另外两个粒度的同样比较中途停止，没有完成。
+- 用新文件名和新的 paired 清单，在已完成的任务结果上重新运行 notebook 汇总，两个样本的 742 项比较都相同（最大差 1e-16）。
+- 本地没有核对：用真实模型提取特征，以及完整的交叉验证。`mogon/submit.sh` 会运行这两步，并与报告所用的运行核对；通过的标志是 `runs/ACCEPTED`。
 
 **本地已通过的验证：**
 

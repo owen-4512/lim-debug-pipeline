@@ -1,6 +1,6 @@
 #!/bin/bash
 # Run once on a Mogon login node (pip needs the internet):
-#   LIM_FINAL_DEPS=/path/used/by/lim_final bash mogon/setup_env.sh   (same as for lim_debug_patched_20261207)
+#   LIM_FINAL_DEPS=/path/used/by/lim_final bash mogon/setup_env.sh   (or copy deps.env, see mogon/RUNBOOK.md)
 # Installs pandas 2.x into python-deps/ and records the PYTHONPATH in mogon/deps.env.
 set -euo pipefail
 PKG=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd); export PKG

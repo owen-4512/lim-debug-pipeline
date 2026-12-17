@@ -21,8 +21,7 @@ from pathlib import Path
 import pandas as pd
 
 from make_ja_check_inputs import ID
-from make_paired_reference import GRAINS, META, read
-from splice_extraction import rows
+from make_paired_reference import GRAINS, META, read, rows
 
 CONDITIONS = ('v10sum', 'v11sum', 'v11sum_v10len')
 

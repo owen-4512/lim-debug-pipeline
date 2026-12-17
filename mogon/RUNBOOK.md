@@ -1,80 +1,65 @@
-# Mogon runbook (2026-12-09 version: E11 + pooled N3 criterion)
+# Mogon runbook
 
 <p align="right"><kbd><b>English</b></kbd> <a href="RUNBOOK.zh.md"><kbd>中文</kbd></a></p>
 
-Run outputs (`runs/`) and the scripts in `local/` are not in this repository.
+`mogon/submit.sh` runs the whole debug pipeline: extraction of all sessions, cross-validation of DEBUG/paired and DEBUG/full, summary, and an acceptance check against the runs behind the report (2026-12-10). Outputs are not in this repository. Sections 4–6 describe the diagnostics, which are finished.
 
-This package adds only two corrections to `lim_debug_patched_20261207` and reruns only what they affect:
+## 0. Prerequisites on Mogon
 
-| Correction | Content | What is rerun |
+| Directory in `lim_ablation_runs/` | Used for | If it is elsewhere |
 |---|---|---|
-| E11 | zh/ja target side: in the word-by-word NLLB encoding, words after the first get no `▁`; mGPT gets no added spaces; WT for zh/ja does not shift word boundaries (WT = raw subword sum) | Only the zh/ja sessions are re-extracted (about 31% of the rows) and spliced back into V10, which gives V11 |
-| N3 | Language pairs are screened with a pooled criterion (more than 1000 test rows over the ten folds, more than 500 training rows in every fold). All pairs that pass are analysed: da-en, en-da, en-de, en-es, en-hi, en-zh. 742 comparisons (7 scopes × 106) | The CV of the two configurations DEBUG/paired and DEBUG/full |
+| `lim_debug_patched_20261209/runs` | `V11`, `DEBUG_paired` and `DEBUG_full`: reference of the acceptance checks | `LIM_DONE_RUNS=<path>` |
+| `lim_debug_patched_20261207` | `runs/V10`, `runs/AUTHOR_paired`, `runs/DEBUG_{paired,full}`: comparison with AUTHOR and V10 | `LIM_PREV=<path>` |
 
-Not rerun: AUTHOR/paired (the buggy notebook is unchanged, its hash is still `e6d8e5d9…`), XCHECK-V09 and DEBUG-EOS. In the previous round, the EOS path did not change the classification of any comparison; with E11, the EOS columns for zh/ja also equal the raw sum. To run EOS again, add the line `"DEBUG-EOS/paired|debug|$V11|paired|1"` to `CONFIGS` in `mogon/common.sh`.
+Both are only read. The package goes into a new directory, so nothing of the finished runs is overwritten.
 
-## 0. Prerequisites
+## 1. Upload and environment
 
-The package of the previous round is on Mogon and contains:
-
-- `runs/V10/` (`GATE_PASSED`, `SHA256SUMS`)
-- `runs/AUTHOR_paired`, `runs/DEBUG_paired`, `runs/DEBUG_full` (each with `SUMMARY_DONE`)
-
-The default location is `lim_ablation_runs/lim_debug_patched_20261207`. If it is elsewhere, add `LIM_PREV=<path>` when submitting. V10 is only read, never written, and every job checks its hashes first.
-
-## 1. Upload and environment (login node)
-
-The environment of the previous round is used as it is; no packages are reinstalled. The GPU jobs use the same venv (`VENV` in `common.sh`), and the CPU jobs use the previous round's `deps.env` (absolute paths: the previous round's `python-deps` plus the dependency directory of lim_final).
+On the local computer, in the repository:
 
 ```bash
-cd $LIM_ROOT/lim_debug_patched_20261209
-cp ../lim_debug_patched_20261207/mogon/deps.env mogon/deps.env
+git archive --format=tar.gz --prefix=lim_debug_pipeline/ -o ../lim_debug_pipeline.tar.gz HEAD
+scp ../lim_debug_pipeline.tar.gz LOGIN_NODE:$LIM_ROOT/
 ```
 
-(Run `mogon/setup_env.sh` only if the environment of the previous round is not available.)
+On the login node (the environment of the finished runs is reused):
+
+```bash
+cd $LIM_ROOT
+tar xzf lim_debug_pipeline.tar.gz && cd lim_debug_pipeline
+cp ../lim_debug_patched_20261209/mogon/deps.env mogon/deps.env
+```
+
+(Run `mogon/setup_env.sh` only if that environment is not available.)
 
 ## 2. Submitting
 
 ```bash
-bash mogon/submit.sh        # MAX_PARALLEL=100 is the default
+bash mogon/submit.sh        # 24 CV jobs with 20 tasks each; PACKED_JOBS=12 makes fewer, longer jobs
 ```
 
 | Job | Partition | Content | Depends on |
 |---|---|---|---|
-| `lim_extract` 0–2 | a40 GPU | `src_debug/nmt_attention.py --only_tgt_langs zh ja`, three grains, written to `runs/V11_zhja/` | — |
-| `lim_gate` | ki-smallcpu | `splice_extraction.py`: puts the zh/ja rows into V10 by position, which gives `runs/V11/`; `check_extraction.py`: the gate, V11 against V10 | extract |
+| `lim_extract` 0–2 | a40 GPU | `src_debug/nmt_attention.py`, three grains, written to `attention-norm_debug/` | — |
+| `lim_gate` | ki-smallcpu | `check_extraction.py` against the finished V11; `make_paired_reference.py` | extract |
 | `lim_cv` | ki-smallcpu | DEBUG/paired and DEBUG/full, 480 tasks | gate |
 | `lim_summary` | ki-smallcpu | Once per configuration | cv |
-| `lim_compare` | ki-smallcpu | Comparison with AUTHOR/paired and DEBUG-V10/{paired,full} | summary |
+| `lim_compare` | ki-smallcpu | Comparison with AUTHOR/paired and V10; `check_results.py` against the finished runs | summary |
 
-`submit.sh` can be run repeatedly; finished steps are skipped.
+`submit.sh` can be run repeatedly: finished steps and tasks are skipped, and jobs still in the queue are not submitted again. If it prints `NOT SUBMITTED` (`Resource temporarily unavailable`: the cluster is close to `MaxJobCount`), run it again later.
 
-**If you get `Resource temporarily unavailable`:** the total number of jobs on the cluster is close to `MaxJobCount` (2026-12-10: limit 10000, 9929 in use), and an array of 480 tasks does not fit. Once the gate has passed, use this instead:
+**The gate** requires the same rows in the same order, the same labels, and all model features equal up to rtol 1e-5. It also reports whether the files are byte-identical, as they were for V10 against V09. If the gate fails, the CV jobs do not start.
 
-```bash
-bash mogon/submit_packed.sh   # by default 24 CV jobs, each running 20 tasks in sequence; PACKED_JOBS=12 reduces the number further
-```
+**Accepted** means that `runs/ACCEPTED` exists: features and all 742 comparisons of both samples equal those behind the report.
 
-`cv_packed.sbatch` calls `cv.sbatch` unchanged for every task, so the computation is the same. The script can be run repeatedly: finished tasks are skipped, and jobs still in the queue are not submitted again.
-
-**The gate (`runs/V11/regression_gate.json`) requires:**
-
-- The identity and order of all rows are the same as in V10. `tgt_token_ids` may change only in zh/ja rows (it holds subword positions).
-- All behavioural labels and posq are identical.
-- All numeric columns of the other languages are unchanged.
-- The source-side columns of zh/ja rows are unchanged: encoder attention and mGPT source surprisal.
-- In zh/ja rows, WT = raw sum: `xent = xent_raw`, `tgt_surp = tgt_surp_eos = tgt_surp_raw`, `xmi = xmi_eos = xmi_raw`. Both sides are the same sum, but computed along two GPU float32 paths (CrossEntropyLoss versus logsumexp − gather). In the first submission (job 934840) the largest difference was 5.8e-6, and the gate failed with the original tolerance of 1e-6. The tolerance is now atol 1e-5, and the largest difference of each group is written to `regression_gate.json` (`*_max_abs_diff_zhja`).
-- The target side of zh/ja has no more missing values than in V10.
-
-The gate report also gives the number of NLLB subwords per row for zh/ja, and the means and correlations of each target-side column between V10 and V11.
-
-**Membership of the paired sample (corrected 2026-12-10):** the paired sample is matched with the published TSV on 10 identity columns, among them `tgt_token_ids`. E11 changes this column in zh/ja rows, so the first DEBUG/paired run (job 937494) lost almost all zh/ja rows, en-zh did not pass the screening, and only 636 comparisons were left. That result is void. `make_paired_reference.py` now decides membership by the V10 identity and then writes the list with the V11 identity to `runs/V11_paired_reference/`, which serves as `--reference` for DEBUG/paired. The notebook is unchanged. DEBUG/full uses no reference and is not affected. Local test with the V10 features and simulated E11 position changes: 636 comparisons before the correction, 742 after it, and the sample is row for row the same as the paired sample of V10.
+**Membership of the paired sample:** the sample is matched with the published TSV on ten identity columns, among them `tgt_token_ids`. E11 changes this column in rows with a zh/ja target, so these rows are matched on the other nine columns. (The first DEBUG/paired run of 2026-12-10, job 937494, did not do this: it lost almost all zh/ja rows and had only 636 comparisons. That result is void.)
 
 ## 3. Results
 
 | Path | Content |
 |---|---|
-| `runs/V11/regression_gate.json`, `runs/V11/splice_report.json` | Gate and splice reports |
+| `attention-norm_debug/check.json` | Report of the gate |
+| `runs/ACCEPTED` | Written after all acceptance checks have passed |
 | `runs/DEBUG_{paired,full}/comparisons.tsv` | The 742 comparisons computed by the notebook itself |
 | `runs/DEBUG_{paired,full}/logs/summary_status.json` | Status of the figure cells; the output of cell 40 contains the number of test rows per fold for each language pair |
 | `runs/comparison/counts.tsv` | Number of comparisons, eligible comparisons and significant comparisons per configuration |

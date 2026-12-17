@@ -46,7 +46,7 @@ class WTDataset(LineByLineCRITTDatasetByNLLBmGPT):
 
     def tokenize_sequence_lm(self, src_rel_token_ids, src_seq, lang=None):
         # mGPT marks word starts with a leading space, so restore the spaces.
-        # E11: not for languages written without spaces (zh, ja): their words are concatenated.
+        # E11: not for target sentences in zh/ja, which are written without spaces: their words are concatenated.
         if lang in NO_SPACE_LANGS:
             return super().tokenize_sequence_lm(src_rel_token_ids, src_seq, lang)
         spaced = [word if i == 0 else " " + word for i, word in enumerate(src_seq)]
@@ -125,8 +125,6 @@ def main():
     parser.add_argument("--normalize", action='store_true', help="normalize attentional feature")
     parser.add_argument("--nllb-model", default="facebook/nllb-200-distilled-600M")
     parser.add_argument("--mgpt-model", default="sberbank-ai/mGPT")
-    parser.add_argument("--only_tgt_langs", nargs="*", default=None,
-                        help="E11: extract only sessions with these target languages (spliced into a full run)")
     args = parser.parse_args()
     if args.max:
         # E2: --max was accepted but never used; refuse it so a command cannot silently change meaning.
@@ -177,10 +175,6 @@ def main():
                 corpora_sessions = {corpus: [sess for sess in sessions if (sess['study'] != study or sess['session_id'] != ses)]
                                     for corpus, sessions in corpora_sessions.items()}
 
-
-    if args.only_tgt_langs:  # E11: partial re-extraction, same session order as the full run
-        corpora_sessions = {corpus: [sess for sess in sessions if sess['target'] in args.only_tgt_langs]
-                            for corpus, sessions in corpora_sessions.items()}
 
     outf = open(args.outputf, "w", encoding="utf-8")
 
@@ -293,11 +287,10 @@ def main():
 
                             # E10: whitespace-trailing (WT) word surprisal replaces the raw sums.
                             raw = [xent, xmi, src_surprisal, tgt_surprisal]
-                            # E11: no word boundaries to move in zh/ja text
-                            src_spaced = dataset.src_lang not in NO_SPACE_LANGS
+                            # E11: no word boundaries to move in zh/ja target text
                             tgt_spaced = dataset.tgt_lang not in NO_SPACE_LANGS
-                            src_surprisal = mgpt_wt.score(src_oologits, src_tids_lm, src_spans_lm, spaced=src_spaced)
-                            src_surp_eos = mgpt_wt_eos.score(src_oologits, src_tids_lm, src_spans_lm, spaced=src_spaced)
+                            src_surprisal = mgpt_wt.score(src_oologits, src_tids_lm, src_spans_lm)
+                            src_surp_eos = mgpt_wt_eos.score(src_oologits, src_tids_lm, src_spans_lm)
                             if args.normalize:
                                 src_surprisal /= len(src_ids_lm)
                                 src_surp_eos /= len(src_ids_lm)

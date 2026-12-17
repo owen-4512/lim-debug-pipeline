@@ -4,7 +4,8 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=48G
 #SBATCH --time=06:00:00
-# New DEBUG runs (V11, pooled N3) against the previous DEBUG runs (V10) and AUTHOR, from all finished runs.
+# DEBUG runs against AUTHOR and the 12-07 DEBUG runs (V10), then the acceptance check against the
+# finished debug runs behind the report (DONE_RUNS).
 set -euo pipefail
 source "${PKG:?}/mogon/common.sh"
 lim_cpu_env
@@ -28,3 +29,5 @@ for i in "${!CONFIGS[@]}"; do
     fi
 done
 python "$PKG/compare_runs.py" "${args[@]}" --translog "$TRANSLOG" --out "$RUNS/comparison"
+for s in paired full; do python "$PKG/check_results.py" "$RUNS/DEBUG_$s" "$DONE_RUNS/DEBUG_$s"; done
+touch "$RUNS/ACCEPTED"

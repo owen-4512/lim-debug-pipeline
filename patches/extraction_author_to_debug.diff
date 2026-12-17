@@ -1,6 +1,6 @@
---- author_src/nmt_attention.py
+--- author/author_src/nmt_attention.py
 +++ src_debug/nmt_attention.py
-@@ -1,10 +1,13 @@
+@@ -1,16 +1,102 @@
  import argparse
 +from collections import Counter
 +from itertools import accumulate
@@ -15,10 +15,11 @@
  from attention_util import dummy_attention_by_batch, src_seq_att, tgt_seq_att
  from data_correction import filtered_studies
  import numpy as np
-@@ -13,6 +16,89 @@
+ from pprint import pprint
+ import warnings
  warnings.filterwarnings("ignore")
- 
- 
++
++
 +def prefix_lm(model, encoded):
 +    # E10: BOS + all ids, so logits[i] still predicts ids[i] and logits[L]
 +    # is the prediction after the last token, which WT needs.
@@ -49,7 +50,7 @@
 +
 +    def tokenize_sequence_lm(self, src_rel_token_ids, src_seq, lang=None):
 +        # mGPT marks word starts with a leading space, so restore the spaces.
-+        # E11: not for languages written without spaces (zh, ja): their words are concatenated.
++        # E11: not for target sentences in zh/ja, which are written without spaces: their words are concatenated.
 +        if lang in NO_SPACE_LANGS:
 +            return super().tokenize_sequence_lm(src_rel_token_ids, src_seq, lang)
 +        spaced = [word if i == 0 else " " + word for i, word in enumerate(src_seq)]
@@ -100,20 +101,24 @@
 +        observed = token_logits.gather(1, labels[spans.indices].unsqueeze(1)).squeeze(1)
 +        wl = (token_logits.logsumexp(dim=-1) - observed).sum().item()
 +        return wl + correction
-+
-+
- def main():
  
-     parser = argparse.ArgumentParser()
-@@ -37,15 +123,26 @@
+ 
+ def main():
+@@ -37,15 +123,24 @@
      parser.add_argument("--translation_only", action='store_true', help="use translation data only")
      parser.add_argument("--dummy_attention", action='store_true', help="compute uniform attentional feature")
      parser.add_argument("--normalize", action='store_true', help="normalize attentional feature")
 +    parser.add_argument("--nllb-model", default="facebook/nllb-200-distilled-600M")
 +    parser.add_argument("--mgpt-model", default="sberbank-ai/mGPT")
-+    parser.add_argument("--only_tgt_langs", nargs="*", default=None,
-+                        help="E11: extract only sessions with these target languages (spliced into a full run)")
      args = parser.parse_args()
+-
+-    model_checkpoint = "facebook/nllb-200-distilled-600M"
+-    model = AutoModelForSeq2SeqLM.from_pretrained(model_checkpoint, output_attentions=True)
+-    tokenizer = AutoTokenizer.from_pretrained(model_checkpoint)
+-
+-    lm_model_checkpoint = "sberbank-ai/mGPT"
+-    tokenizer_lm = GPT2Tokenizer.from_pretrained(lm_model_checkpoint)
+-    model_lm = GPT2LMHeadModel.from_pretrained(lm_model_checkpoint)
 +    if args.max:
 +        # E2: --max was accepted but never used; refuse it so a command cannot silently change meaning.
 +        raise SystemExit('--max is not implemented: features are means over heads and layers')
@@ -126,35 +131,29 @@
 +        tokenizer.lang_code_to_id = {
 +            code: tokenizer.convert_tokens_to_ids(code) for code in lang_code.values()
 +        }
- 
--    model_checkpoint = "facebook/nllb-200-distilled-600M"
--    model = AutoModelForSeq2SeqLM.from_pretrained(model_checkpoint, output_attentions=True)
--    tokenizer = AutoTokenizer.from_pretrained(model_checkpoint)
--
--    lm_model_checkpoint = "sberbank-ai/mGPT"
--    tokenizer_lm = GPT2Tokenizer.from_pretrained(lm_model_checkpoint)
--    model_lm = GPT2LMHeadModel.from_pretrained(lm_model_checkpoint)
++
 +    tokenizer_lm = GPT2Tokenizer.from_pretrained(args.mgpt_model, local_files_only=True)
 +    model_lm = GPT2LMHeadModel.from_pretrained(args.mgpt_model, local_files_only=True)
  
      xentropy = nn.CrossEntropyLoss(ignore_index=tokenizer.pad_token_id, reduction='sum')
      nlayers, nheads, vocab_sz = model.config.encoder_layers, model.config.encoder_attention_heads, model.config.vocab_size
-@@ -57,8 +154,13 @@
+@@ -57,8 +152,13 @@
          device = torch.device("cuda")
      model.eval()
      model_lm.eval()
+-
+-    with open(args.session_file, "r") as f:
 +    # E10: NLLB boundaries are word-start pieces plus EOS; mGPT is scored twice,
 +    # without EOS (primary) and with EOS (sensitivity path).
 +    nllb_wt = WTScorer(tokenizer, "\u2581", device, include_eos=True, require_first_marker=True)
 +    mgpt_wt = WTScorer(tokenizer_lm, "\u0120", device)
 +    mgpt_wt_eos = WTScorer(tokenizer_lm, "\u0120", device, include_eos=True)
- 
--    with open(args.session_file, "r") as f:
++
 +    with open(args.session_file, "r", encoding="utf-8") as f:
          corpora_sessions = json.load(f)
  
      if args.translation_only:
-@@ -72,11 +174,15 @@
+@@ -72,11 +172,11 @@
                                  for corpus, sessions in corpora_sessions.items()}
          else:
              for ses in fsess:
@@ -164,15 +163,11 @@
  
  
 -    outf = open(args.outputf, "w")
-+    if args.only_tgt_langs:  # E11: partial re-extraction, same session order as the full run
-+        corpora_sessions = {corpus: [sess for sess in sessions if sess['target'] in args.only_tgt_langs]
-+                            for corpus, sessions in corpora_sessions.items()}
-+
 +    outf = open(args.outputf, "w", encoding="utf-8")
  
      header = ["src_lang", "tgt_lang", "study", "session_id", "src_tokens", "tgt_tokens", "src_segid", "tgt_segid",
                "src_token_ids", "tgt_token_ids", "src_posq", "tgt_posq", "xent", "xmi", "src_surp", "tgt_surp"]
-@@ -87,6 +193,8 @@
+@@ -87,6 +187,8 @@
      header += ['x2cont', 'cont2x', 'x_ent', 'x2x', 'x2eos', 'tgtseq2x', 'y2srcseq_ent', 'eos_xatt', 'y2cont', 'y2y', 'y_ent']
  
      header += args.labels # + src/tgt POS
@@ -181,7 +176,7 @@
      outf.write('\t'.join(header) + '\n')
  
      for corpus, sessions in corpora_sessions.items():
-@@ -96,8 +204,8 @@
+@@ -96,8 +198,8 @@
              src_table_file = os.path.join(args.source_table_dir, corpus, f"{session['study']}-tables", fname)
  
              if os.path.exists(src_table_file):
@@ -192,7 +187,7 @@
  
                  dataloader = DataLoader(dataset, args.bsz, collate_fn=dataset.collate_encode_fn,
                                          num_workers=args.num_workers)
-@@ -113,7 +221,10 @@
+@@ -113,7 +215,10 @@
                          src_tokenized, tgt_tokenized = to_device(src_tokenized, device), to_device(tgt_tokenized, device)
                          src_tokenized_lm, tgt_tokenized_lm = to_device(src_tokenized_lm, device), to_device(tgt_tokenized_lm, device)
  
@@ -204,7 +199,7 @@
                          logits = output.logits
  
                          # attention: (bsz, nlayers, nheads, tgt_len, src_len)
-@@ -125,10 +236,10 @@
+@@ -125,10 +230,10 @@
                                            0).permute(1, 0, 2, 3, 4)
  
                          # lm output
@@ -218,7 +213,7 @@
  
  
                          for i, (src_ids, src_ids_lm, src_tids_lm, tgt_ids, tgt_tids, tgt_ids_lm, tgt_tids_lm, \
-@@ -137,16 +248,20 @@
+@@ -137,16 +242,20 @@
                              src_token_ids, src_token_ids_lm, src_tokenized_lm["input_ids"], tgt_token_ids, tgt_tokenized["input_ids"],
                              tgt_token_ids_lm, tgt_tokenized_lm["input_ids"], src_tokens, tgt_tokens, src_posqs, tgt_posqs,
                              src_segids, tgt_segids, x_att, enc_att, dec_att, logits, src_oologits, tgt_oologits, ys)):
@@ -241,17 +236,16 @@
  
  
                              src_surprisal = xentropy(src_oologits[src_ids_lm], src_tids_lm[src_ids_lm]).item()
-@@ -176,6 +291,30 @@
+@@ -176,6 +285,29 @@
                                  xmi = np.nan
                                  tgt_surprisal = np.nan
  
 +                            # E10: whitespace-trailing (WT) word surprisal replaces the raw sums.
 +                            raw = [xent, xmi, src_surprisal, tgt_surprisal]
-+                            # E11: no word boundaries to move in zh/ja text
-+                            src_spaced = dataset.src_lang not in NO_SPACE_LANGS
++                            # E11: no word boundaries to move in zh/ja target text
 +                            tgt_spaced = dataset.tgt_lang not in NO_SPACE_LANGS
-+                            src_surprisal = mgpt_wt.score(src_oologits, src_tids_lm, src_spans_lm, spaced=src_spaced)
-+                            src_surp_eos = mgpt_wt_eos.score(src_oologits, src_tids_lm, src_spans_lm, spaced=src_spaced)
++                            src_surprisal = mgpt_wt.score(src_oologits, src_tids_lm, src_spans_lm)
++                            src_surp_eos = mgpt_wt_eos.score(src_oologits, src_tids_lm, src_spans_lm)
 +                            if args.normalize:
 +                                src_surprisal /= len(src_ids_lm)
 +                                src_surp_eos /= len(src_ids_lm)
@@ -272,7 +266,7 @@
                              str_src_ids = '+'.join(list(map(str, src_ids.tolist())))
                              str_tgt_ids = '+'.join(list(map(str, tgt_ids.tolist()))) if tgt_ids is not None else "nan"
                              line = [dataset.src_lang, dataset.tgt_lang, session['study'], session['session_id'], src_toks, tgt_toks,
-@@ -186,6 +325,7 @@
+@@ -186,6 +318,7 @@
                                                                   y2eos, y2cont, y2y, y_ent]]
  
                              line += list(map(str, y.tolist()))
@@ -280,13 +274,13 @@
                              lines.append('\t'.join(line))
  
                  outf.write('\n'.join(lines) + '\n')
---- author_src/data_util.py
+--- author/author_src/data_util.py
 +++ src_debug/data_util.py
 @@ -13,6 +13,41 @@
  
  dcopy = copy.deepcopy
  
-+# E11: languages written without spaces between words. Their CRITT words are still encoded one by
++# E11: target languages written without spaces between words. Their CRITT words are still encoded one by
 +# one (the authors' word alignment is kept), but without the word-start marker / space that
 +# encoding a word on its own adds: only the sentence-initial word keeps it, as in natural input.
 +NO_SPACE_LANGS = frozenset({'zh', 'ja'})
@@ -344,23 +338,29 @@
  
          return [label_vals[label] for label in self.labels]
  
-@@ -442,8 +481,8 @@
-                 tgt_tokens, tgt_pos_ids, tgt_ids, tgt_att = self.tokenize_sequence(
-                     tgt_tokens, tgt_rel_token_ids, tgt_seq, self.tgt_lang)
+@@ -440,10 +479,10 @@
+                     src_tokens, src_rel_token_ids, src_seq, self.src_lang)
  
--                src_pos_ids_lm, src_ids_lm, src_att_lm = self.tokenize_sequence_lm(src_rel_token_ids, src_seq)
+                 tgt_tokens, tgt_pos_ids, tgt_ids, tgt_att = self.tokenize_sequence(
+-                    tgt_tokens, tgt_rel_token_ids, tgt_seq, self.tgt_lang)
++                    tgt_tokens, tgt_rel_token_ids, tgt_seq, self.tgt_lang, target=True)  # E11
+ 
+                 src_pos_ids_lm, src_ids_lm, src_att_lm = self.tokenize_sequence_lm(src_rel_token_ids, src_seq)
 -                tgt_pos_ids_lm, tgt_ids_lm, tgt_att_lm = self.tokenize_sequence_lm(tgt_rel_token_ids, tgt_seq)
-+                src_pos_ids_lm, src_ids_lm, src_att_lm = self.tokenize_sequence_lm(src_rel_token_ids, src_seq, self.src_lang)  # E11
 +                tgt_pos_ids_lm, tgt_ids_lm, tgt_att_lm = self.tokenize_sequence_lm(tgt_rel_token_ids, tgt_seq, self.tgt_lang)  # E11
  
                  label_vals = self.extract_label_values(row, src_segid, tgt_segid)
  
-@@ -499,9 +538,13 @@
-     def tokenize_sequence(self, src_tokens, src_rel_token_ids, src_seq, lang):
+@@ -496,12 +535,16 @@
+                 new_target_ids.append(new_offset + i + special_token_offset)
+         return new_target_ids
+ 
+-    def tokenize_sequence(self, src_tokens, src_rel_token_ids, src_seq, lang):
++    def tokenize_sequence(self, src_tokens, src_rel_token_ids, src_seq, lang, target=False):
          # for nllb, a translation model
          processed_src_seq = src_seq
-+        # E11: zh/ja words after the first are encoded without the word-start marker
-+        nospace = nospace_encoder(self.tokenizer) if lang in NO_SPACE_LANGS else None
++        # E11: zh/ja target words after the first are encoded without the word-start marker
++        nospace = nospace_encoder(self.tokenizer) if target and lang in NO_SPACE_LANGS else None
          src_ids = [
              self.tokenizer(tok, return_tensors='pt', padding=False, add_special_tokens=False)["input_ids"].view(-1)
 -            for tok in processed_src_seq]
@@ -375,11 +375,11 @@
  
  
 -    def tokenize_sequence_lm(self, src_rel_token_ids, src_seq):
-+    def tokenize_sequence_lm(self, src_rel_token_ids, src_seq, lang=None):  # E11: lang selects spacing in WTDataset
++    def tokenize_sequence_lm(self, src_rel_token_ids, src_seq, lang=None):  # E11: lang (target side only) selects spacing in WTDataset
          # for mGPT, a monolingual langauge model
          src_ids = [self.tokenizer_lm(tok, return_tensors='pt', padding=False, add_special_tokens=False)["input_ids"].view(-1)
              for tok in src_seq]
---- author_src/attention_util.py
+--- author/author_src/attention_util.py
 +++ src_debug/attention_util.py
 @@ -4,7 +4,7 @@
  import torch.nn.functional as F

@@ -31,7 +31,7 @@ def prepare(sample, features, reference, translog):
     run_notebook.train_util_shim(HERE / 'author' / 'train_util.py')
     os.environ.update(LIM_FEATURES=str(features), LIM_OUT='.', LIM_MODE='summary', LIM_TASK='-1',
                       LIM_TRANSLOG=str(translog), LIM_REFERENCE=str(reference), LIM_SAMPLE=sample, LIM_MGPT_EOS='0')
-    nb = json.loads((HERE / 'notebooks' / 'result-analysis.debug.ipynb').read_text(encoding='utf-8'))
+    nb = json.loads((HERE / 'result-analysis_debug.ipynb').read_text(encoding='utf-8'))
     ns = {'__name__': '__main__'}
     for cell in (0, 7, 11, 12):
         exec(compile(''.join(nb['cells'][cell]['source']), f'cell{cell}', 'exec'), ns)
