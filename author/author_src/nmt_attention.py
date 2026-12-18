@@ -133,7 +133,7 @@ def main():
 
                         for i, (src_ids, src_ids_lm, src_tids_lm, tgt_ids, tgt_tids, tgt_ids_lm, tgt_tids_lm, \
                                 src_toks, tgt_toks, src_posq, tgt_posq, src_segid, tgt_segid, \
-                                xatt, eatt, datt, logit, src_oologits, tgt_oologit, y) in enumerate(zip(
+                                xatt, eatt, datt, logit, src_oologit, tgt_oologit, y) in enumerate(zip(
                             src_token_ids, src_token_ids_lm, src_tokenized_lm["input_ids"], tgt_token_ids, tgt_tokenized["input_ids"],
                             tgt_token_ids_lm, tgt_tokenized_lm["input_ids"], src_tokens, tgt_tokens, src_posqs, tgt_posqs,
                             src_segids, tgt_segids, x_att, enc_att, dec_att, logits, src_oologits, tgt_oologits, ys)):
@@ -149,7 +149,7 @@ def main():
                                 tgt_seq_att(xatt, datt, tgt_ids, dummy=args.dummy_attention, normalize=args.normalize)
 
 
-                            src_surprisal = xentropy(src_oologits[src_ids_lm], src_tids_lm[src_ids_lm]).item()
+                            src_surprisal = xentropy(src_oologit[src_ids_lm], src_tids_lm[src_ids_lm]).item()
                             if args.normalize:
                                 src_len = len(src_ids_lm)
                                 src_surprisal /= src_len
@@ -164,6 +164,7 @@ def main():
                                 xmi = (output_only_xent - xent)
 
                                 tgt_surprisal = output_only_xent
+
                                 if args.normalize:
                                     tgt_len = tgt_ids.size(0)
                                     xent /= tgt_len
