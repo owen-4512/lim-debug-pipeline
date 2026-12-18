@@ -18,6 +18,7 @@ notebook 补丁由 `tools/build_notebooks.py` 生成：每处替换都必须恰�
 | `author/author_src/` | 作者原提取代码，从 `lim_author_snapshot_mogon_20261118.tar.gz` 解出。与公开版相同，只有 `nmt_attention.py` 中一个变量的名字不同（`src_oologit` → `src_oologits`），不影响结果 |
 | `author/result-analysis.ipynb` | 在本地运行过的作者 notebook（sha256 `3c7e1fcf…`）。与公开版相比，多了 6 个安装和导入包的单元，运行输出也不同；分析代码相同。输出中本地路径里的用户名已替换为 `USER` |
 | `author/src/train_util.py`, `author/data/translog.json`, `author/reference/*.tsv` | 作者原文件，与公开版相同 |
+| `author/src/`（其余四个文件） | 作者的提取代码，加上运行所需的改动（E1、E2 中的本地模型）和 E4。本仓库没有任何脚本或结果用到它 |
 | `src_debug/` | 作者的提取代码加 E1–E11，以及分析 notebook 和运行它的脚本；`train_util.py` 和 `data_correction.py` 未改 |
 | `tools/build_notebooks.py` → `src_debug/result-analysis_debug.ipynb`、`notebooks/result-analysis.buggy.ipynb` | notebook 补丁 |
 | `patches/extraction_author_to_debug.diff` | 作者原码到 `src_debug` 的全部提取层改动（E1–E11） |
@@ -37,7 +38,7 @@ notebook 补丁由 `tools/build_notebooks.py` 生成：每处替换都必须恰�
 | E2 | 19 提取兼容 | 从本地路径加载模型，补上语言码映射。收到 `--max` 时报错退出：该参数被接受但从未实现，去掉它不改变输出 |
 | E3 | 10 会话筛选 | 排除条件的 `and` → `or`（必须 study 和 session 都匹配才排除） |
 | E4 | 13 零句段索引 | 过滤 `STseg=0` 或 `TTseg=0` 的行 |
-| E5 | 9 因果 surprisal | `prefix_lm`：BOS 加右移一位的输入，mask 同步右移，`xmi` 随之重算 |
+| E5 | 9 因果 surprisal | `prefix_lm`：mGPT 的输入前加 BOS，mask 相应加长一位，使第 i 个位置的 logits 预测第 i 个 token（作者用每个 token 自身位置的 logits 打分）；`xmi` 随之改变 |
 | E6 | 12 交叉注意力 padding | 传入目标 query mask，只保留正文 query |
 | E7 | 14 源侧 context | 去掉语言标记位置 |
 | E8 | 11 目标侧位置 | `read_ids = tgt_ids + 1`，正文 key 取 `2…last+1`；y2cont 的上文为空时保留 NaN |
@@ -54,7 +55,7 @@ WT = raw − cost(词前边界) + cost(词后边界)
 - `WTScorer` 从项目的 `nmt_attention_wt.py` 移植过来。`WTDataset` 改写 `get_rel_ids`，在子词下标之外同时返回词边界。
 - NLLB 的词界集合是 `▁` 开头的子词加 EOS。
 - mGPT 的词界集合是 `Ġ` 开头的子词。mGPT 的输入改为带空格：第一个词之后的每个词都写成 `" " + word`。
-- `prefix_lm` 改为 BOS 加全部 id，使 `logits[L]` 能给出最后一个 token 之后的预测。
+- `prefix_lm`（E5）在 BOS 后保留全部 id，所以 `logits[L]` 给出最后一个 token 之后的预测。
 - 主列 `xent`、`src_surp`、`tgt_surp`、`xmi` 改为 WT 值，归一化方式不变。
 - 新增 7 列：
   - `xent_raw`、`xmi_raw`、`src_surp_raw`、`tgt_surp_raw`：原子词求和值，供回归检验；
@@ -87,7 +88,7 @@ WT = raw − cost(词前边界) + cost(词后边界)
 | N1 | debug | 2 缺失值与匹配参照 | 0, 16–18, 41–44 | 见下 |
 | N2 | debug | 1 源句分组 | 0, 11, 12 | 源句 ID 改为“源语言 + 完整源句 token 序列”（`canonical_src_seq_id`） |
 | N3 | debug | 1 十折覆盖 | 11, 12, 40 | 对排序后的规范 ID 做置换，floor 分折改为 `np.array_split`。语向按合并口径筛选，见下 |
-| N4 | debug | 4 收敛与推断资格 | 10 | `lim_fit_mixed`：L-BFGS 失败或未收敛时依次试 BFGS、Powell；只有收敛、有限、信息矩阵正定的拟合才算可用 |
+| N4 | debug | 4 收敛与推断资格 | 10 | `lim_fit_mixed`：L-BFGS 拟合收敛、估计值和似然都有限时直接采用。否则依次试 BFGS、Powell；这样得到的拟合还须信息矩阵正定、没有 Hessian 警告、似然不低于 L-BFGS，才被接受。没有可接受的拟合时，用到它的比较都不具备推断资格 |
 | N5 | debug | 3 混合模型留出打分 | 15 | 均值改为固定效应加训练得到的 BLUP；未见过的语向或译者，把对应随机截距的方差加进逐行方差 |
 | N6 | debug | 5 源句级检验 | 15, 28, 29, 41, 45 | 行级置换检验改为源句组符号检验（19,999 次，seed 44，加一校正） |
 | N7 | debug | 6 多重比较 | 新增 54 | 见下 |
@@ -116,7 +117,7 @@ WT = raw − cost(词前边界) + cost(词后边界)
 **N3：哪些语向做单独的 OLS 分析**（cell 40、41、54、55）。这个筛选不删除任何数据：所有语向的行都留在 all 范围的混合模型里。
 
 - 作者的规则：任何一折的测试行 ≤100 或训练行 ≤500，就跳过该语向。在作者原来的分折下，en-da、en-de、en-hi、en-zh 通过，与论文一致。
-- 在修正后的分折下（281 个源句分成十折），这条规则会因为单独一折太小而去掉语向：en-de 有一折只有 82 个测试行，paired 样本下 en-da 有一折只有 10 个。
+- 在修正后的分折下（269 个源句分成十折；paired 样本的行来自其中 236 个），这条规则会因为单独一折太小而去掉语向：en-de 有一折只有 82 个测试行，paired 样本下 en-da 有一折只有 10 个。
 - debug 版仍然运行并打印作者的规则，但实际采用合并口径：十折测试行合计 > 10 × 100，且每折训练行 > 500。理由是源句组检验本来就合并十折。
 - 达到 count_thresh 的 6 个候选语向在 paired 和 full 下全部通过：da-en、en-da、en-de、en-es、en-hi、en-zh。比较数因此为 742（7 个范围 × 106）。
 - da-en 在 fold 2 和 6 没有测试行。`linear_regression` 遇到空测试集时不调用 `predict`，这一折不贡献得分。
@@ -134,7 +135,7 @@ WT = raw − cost(词前边界) + cost(词后边界)
 - 交叉注意力用“预测该词时”的 query，自注意力用“读入该词后”的 query。这是定义选择。
 - 句子级拟合不在任务选择内，也没有用于任何图表。
 - `standardize` 实际传入 `False`（登记表 D3），不构成问题。
-- buggy 版使用作者发表的特征 TSV。作者的提取代码因为 `.logit` 错误根本无法运行，`lim_final` 的 AUTHOR 也是这样处理的。
+- buggy 版使用作者发表的特征 TSV。作者的原提取代码会停在 `.logit` 错误上，`lim_final` 的 AUTHOR 也是这样处理的。`author/src/` 让代码能运行，但其中也含 E4，没有任何结果用到它。
 
 ## 5. 运行环境与本地验证
 
