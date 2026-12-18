@@ -130,7 +130,7 @@ Both versions get two extra cells at the end: cell 54 (N7; only a comment in the
 
 ## 4. Not patched, to be stated in the report
 
-- Word-by-word NLLB encoding of zh/ja with artificial `▁`: corrected by E11 on the target side. The zh source sentences of zh-pt (MS13, 34 sessions, 1.3–1.8% of the rows) are not corrected, in NLLB and in mGPT.
+- Word-by-word NLLB encoding of zh/ja with artificial `▁`: corrected by E11 on the target side. The zh source sentences of zh-pt (MS13; 21 sessions with data rows, 1.3–1.8% of the rows) are not corrected, in NLLB and in mGPT. A sensitivity analysis applied the correction to them. No per-pair result changed, and no pooled gain moved by more than 0.155 of its 95% interval half-width. Monolingual surprisal for source-word reading no longer passes in paired (q .0486 → .0593) but still passes in full. See the sensitivity section of the report in `reports/lim_debug_patched_results_20261211/`.
 - Cross-attention uses the query at the point where the word is being predicted; self-attention uses the query after the word has been read. This is a choice of definition.
 - The sentence-level fits are not part of the selected tasks and are not used in any figure or table.
 - `standardize` is actually passed as `False` (register item D3), so it is not a problem.
