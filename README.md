@@ -26,7 +26,7 @@ Everything the pipeline needs is in `src_debug/`. The other folders hold checks,
        --src_level token --tgt_level segment --outputf attention-norm_debug/nllb-features-token-segment.tsv
    ```
 
-2. Run the analysis, 240 tasks and one summary (word frequencies need `wordfreq`):
+2. Run the analysis, 240 tasks and one summary (word frequencies need `wordfreq`, see [Environment](#environment)):
 
    ```bash
    for t in $(seq 0 239); do python src_debug/run_notebook.py --mode cv --task $t --out runs/DEBUG_full; done
@@ -35,7 +35,37 @@ Everything the pipeline needs is in `src_debug/`. The other folders hold checks,
 
    For the paired sample (only rows that the authors also published), first run `python src_debug/make_paired_reference.py attention-norm_debug author/reference runs/paired_reference`. Then add `--sample paired --reference runs/paired_reference` to both commands and use another `--out`.
 
-On Mogon, `bash mogon/submit.sh` does all of this and checks the result ([runbook](mogon/RUNBOOK.md)). The commands above and below do not need Mogon or Slurm.
+3. The authors' version for comparison (AUTHOR in the report): the same runner with the notebook that has only the execution patches (N0, N11), on the features the authors published:
+
+   ```bash
+   B="--notebook notebooks/result-analysis.buggy.ipynb --features author/reference --out runs/AUTHOR_paired"
+   for t in $(seq 0 239); do python src_debug/run_notebook.py $B --mode cv --task $t; done
+   python src_debug/run_notebook.py $B --mode summary --tables TABLES
+   ```
+
+   The report calls it AUTHOR/paired, because it has only the rows the authors published. The AUTHOR run behind the report was made with the package of 2026-12-07: same notebook (identical bytes), same runner.
+
+On Mogon, `bash mogon/submit.sh` does steps 1 and 2 and checks the result ([runbook](mogon/RUNBOOK.md)). The commands above and below do not need Mogon or Slurm.
+
+## Environment
+
+Versions used for the runs behind the report (analysis: `run_manifest.json` of each run; extraction: the job logs on Mogon):
+
+| Step | Versions |
+|---|---|
+| Extraction | Python 3.12.3, PyTorch 2.12.1 (CUDA 13.0), transformers 5.12.1, tokenizers 0.22.2; one NVIDIA A40 GPU |
+| Analysis | Python 3.12.3, numpy 2.3.5, pandas 2.3.3, scipy 1.18.0, statsmodels 0.14.6, scikit-learn 1.9.0, wordfreq 3.1.1; for the figures matplotlib 3.11.0 and seaborn 0.13.2 |
+
+```bash
+pip install torch==2.12.1 transformers==5.12.1 tokenizers==0.22.2   # torch: the CUDA build for your GPU
+pip install numpy==2.3.5 pandas==2.3.3 scipy==1.18.0 statsmodels==0.14.6 scikit-learn==1.9.0 \
+    "wordfreq[cjk]==3.1.1" matplotlib==3.11.0 seaborn==0.13.2
+```
+
+- Models: [`facebook/nllb-200-distilled-600M`](https://huggingface.co/facebook/nllb-200-distilled-600M), revision `f8d333a`, and [`ai-forever/mGPT`](https://huggingface.co/ai-forever/mGPT) (formerly `sberbank-ai/mGPT`), revision `40897bd`. Download them into local folders (`NLLB_DIR`, `MGPT_DIR` above): the script loads them with `local_files_only`.
+- The extraction also needs the CRITT tables (`TABLES`, see [Not in this repository](#not-in-this-repository)); the analysis needs them only for the part-of-speech figures of the summary.
+- The notebook needs pandas 2.x; `src_debug/run_notebook.py` refuses pandas 3. The Japanese word frequencies need the CJK extras of wordfreq (`wordfreq[cjk]`, with MeCab).
+- With these versions, the same GPU type and `--bsz 4`, the acceptance run on Mogon reproduced the features byte for byte. Other versions or hardware can change their last digits.
 
 ## Diagnostics
 
@@ -105,7 +135,7 @@ The report's three diagnostics (ja/zh, sum check, divisor check; methods and res
 | Path | Content |
 |---|---|
 | `src_debug/` | The pipeline: the extraction code (`nmt_attention.py` and the authors' other modules), the analysis notebook `result-analysis_debug.ipynb`, `run_notebook.py` (runs the notebook task by task) and `make_paired_reference.py` (rows of the paired sample) |
-| `notebooks/result-analysis.buggy.ipynb` | Comparison version: the authors' analysis with execution patches only |
+| `notebooks/result-analysis.buggy.ipynb` | Comparison version (AUTHOR): the authors' analysis with execution patches only (step 3 above) |
 | `checks/` | Acceptance checks of features and results against those behind the report (`check_extraction.py`, `check_results.py`), comparison of runs (`compare_runs.py`), independent check of the word surprisal (`check_wt_independent.py`) |
 | `diagnostics/` | The diagnostics after the main runs: ja/zh diagnostic, sum check, divisor check (see [Diagnostics](#diagnostics)) |
 | `tools/build_notebooks.py` | Generates both notebooks and their diffs from the authors' notebook |
