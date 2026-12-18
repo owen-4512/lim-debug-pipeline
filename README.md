@@ -2,7 +2,7 @@
 
 <p align="right"><kbd><b>English</b></kbd> <a href="README.zh.md"><kbd>中文</kbd></a></p>
 
-A replication of Lim, Vylomova, Kemp & Cohn (2024), *Predicting Human Translation Difficulty with Neural Machine Translation*.
+A replication of Lim, Vylomova, Kemp & Cohn (2024), *Predicting Human Translation Difficulty with Neural Machine Translation* (authors' code and data: [github.com/ZhengWeiLim/pred-trans-difficulty-NMT](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT)).
 It applies minimal patches to the authors' code: E1–E11 for feature extraction and N0–N11 for the analysis notebook. [PATCHES.md](PATCHES.md) describes each patch and the reason for it.
 
 ## The pipeline
@@ -118,7 +118,7 @@ The report's three diagnostics (ja/zh, sum check, divisor check; methods and res
 ## Not in this repository
 
 - `attention-norm_debug/` and `runs/`: features, cross-validation results and figures. They are kept locally and on Mogon.
-- The snapshot of CRITT tables (TPR-DB, about 290 MB), which is needed for the extraction and for part-of-speech matching. It is not public and not part of the authors' repository, so it is not distributed here.
+- The snapshot of CRITT tables (TPR-DB, about 290 MB), which is needed for the extraction and for part-of-speech matching. It was provided to us by the first author, Zheng Wei Lim. As it is not in any public repository, the authors' included, it is not distributed here.
 - Report files with rows of single CRITT sessions (listed in the report's README).
 
 ## Changing the code
