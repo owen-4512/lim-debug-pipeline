@@ -2,7 +2,7 @@
 
 <p align="right"><a href="README.md"><kbd>English</kbd></a> <kbd><b>中文</b></kbd></p>
 
-对 Lim, Vylomova, Kemp & Cohn (2024), *Predicting Human Translation Difficulty with Neural Machine Translation* 的复现。
+对 Lim, Vylomova, Kemp & Cohn (2024), *Predicting Human Translation Difficulty with Neural Machine Translation* 的复现（作者的代码和数据：[github.com/ZhengWeiLim/pred-trans-difficulty-NMT](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT)）。
 在作者原代码上打最小补丁：特征提取 E1–E11，分析 notebook N0–N11。每项补丁的内容和理由见 [PATCHES.zh.md](PATCHES.zh.md)。
 
 ## 流水线
@@ -118,7 +118,7 @@
 ## 不在仓库里的内容
 
 - `attention-norm_debug/` 和 `runs/`：特征、交叉验证结果和图。保存在本地和 Mogon。
-- CRITT 表格的快照（TPR-DB，约 290 MB）：特征提取和词性匹配需要。它没有公开，也不在作者的仓库里，所以这里不提供。
+- CRITT 表格的快照（TPR-DB，约 290 MB）：特征提取和词性匹配需要。快照由第一作者 Zheng Wei Lim 本人向我们提供。由于它不在任何公开仓库中（作者的仓库里也没有），故这里不提供。
 - 报告中含有单个 CRITT 会话逐行数据的文件（清单见报告的 README）。
 
 ## 修改代码
