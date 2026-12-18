@@ -26,7 +26,7 @@
        --src_level token --tgt_level segment --outputf attention-norm_debug/nllb-features-token-segment.tsv
    ```
 
-2. 运行分析：240 个任务，再汇总一次（词频需要 `wordfreq`）：
+2. 运行分析：240 个任务，再汇总一次（词频需要 `wordfreq`，见[运行环境](#运行环境)）：
 
    ```bash
    for t in $(seq 0 239); do python src_debug/run_notebook.py --mode cv --task $t --out runs/DEBUG_full; done
@@ -35,7 +35,37 @@
 
    paired 样本（只含作者也发表了的行）：先运行 `python src_debug/make_paired_reference.py attention-norm_debug author/reference runs/paired_reference`，再给两条命令都加上 `--sample paired --reference runs/paired_reference`，并换一个 `--out`。
 
-在 Mogon 上，`bash mogon/submit.sh` 会完成以上全部步骤并核对结果（[运行手册](mogon/RUNBOOK.zh.md)）。上面和下面的命令都不需要 Mogon 或 Slurm。
+3. 作者版本，作对照（报告中的 AUTHOR）：同一个运行脚本，换用只含执行补丁（N0、N11）的 notebook，用作者发表的特征：
+
+   ```bash
+   B="--notebook notebooks/result-analysis.buggy.ipynb --features author/reference --out runs/AUTHOR_paired"
+   for t in $(seq 0 239); do python src_debug/run_notebook.py $B --mode cv --task $t; done
+   python src_debug/run_notebook.py $B --mode summary --tables TABLES
+   ```
+
+   报告称之为 AUTHOR/paired，因为它只含作者发表了的行。报告背后的 AUTHOR 运行用的是 2026-12-07 的包：notebook 相同（字节一致），运行脚本相同。
+
+在 Mogon 上，`bash mogon/submit.sh` 会完成第 1、2 步并核对结果（[运行手册](mogon/RUNBOOK.zh.md)）。上面和下面的命令都不需要 Mogon 或 Slurm。
+
+## 运行环境
+
+报告背后的运行所用的版本（分析：各次运行的 `run_manifest.json`；提取：Mogon 上的作业日志）：
+
+| 步骤 | 版本 |
+|---|---|
+| 提取 | Python 3.12.3、PyTorch 2.12.1（CUDA 13.0）、transformers 5.12.1、tokenizers 0.22.2；一块 NVIDIA A40 GPU |
+| 分析 | Python 3.12.3、numpy 2.3.5、pandas 2.3.3、scipy 1.18.0、statsmodels 0.14.6、scikit-learn 1.9.0、wordfreq 3.1.1；作图另需 matplotlib 3.11.0 和 seaborn 0.13.2 |
+
+```bash
+pip install torch==2.12.1 transformers==5.12.1 tokenizers==0.22.2   # torch：选与 GPU 相符的 CUDA 版本
+pip install numpy==2.3.5 pandas==2.3.3 scipy==1.18.0 statsmodels==0.14.6 scikit-learn==1.9.0 \
+    "wordfreq[cjk]==3.1.1" matplotlib==3.11.0 seaborn==0.13.2
+```
+
+- 模型：[`facebook/nllb-200-distilled-600M`](https://huggingface.co/facebook/nllb-200-distilled-600M)，revision `f8d333a`；[`ai-forever/mGPT`](https://huggingface.co/ai-forever/mGPT)（原名 `sberbank-ai/mGPT`），revision `40897bd`。下载到本地目录（即上面的 `NLLB_DIR`、`MGPT_DIR`）：脚本以 `local_files_only` 加载。
+- 提取还需要 CRITT 表（`TABLES`，见[不在仓库里的内容](#不在仓库里的内容)）；分析只在汇总的词性图中用到它们。
+- notebook 需要 pandas 2.x；`src_debug/run_notebook.py` 拒绝在 pandas 3 下运行。日语词频需要 wordfreq 的 CJK 扩展（`wordfreq[cjk]`，含 MeCab）。
+- 在这些版本、同型号 GPU 和 `--bsz 4` 下，Mogon 上的验收运行逐字节复现了特征。换用其他版本或硬件，特征的末几位可能不同。
 
 ## 诊断
 
@@ -105,7 +135,7 @@
 | 路径 | 内容 |
 |---|---|
 | `src_debug/` | 流水线：提取代码（`nmt_attention.py` 和作者的其他模块）、分析 notebook `result-analysis_debug.ipynb`、`run_notebook.py`（逐个任务运行 notebook）和 `make_paired_reference.py`（paired 样本的行清单） |
-| `notebooks/result-analysis.buggy.ipynb` | 对比版：作者的分析，只加执行补丁 |
+| `notebooks/result-analysis.buggy.ipynb` | 对比版（AUTHOR）：作者的分析，只加执行补丁（见上面第 3 步） |
 | `checks/` | 验收：特征和结果与报告所用的对比（`check_extraction.py`、`check_results.py`）；各次运行之间的对比（`compare_runs.py`）；词 surprisal 的独立核对（`check_wt_independent.py`） |
 | `diagnostics/` | 主运行之后的诊断：ja/zh 诊断、总和检验、除数检验（见[诊断](#诊断)） |
 | `tools/build_notebooks.py` | 从作者的 notebook 生成两个 notebook 及其差异文件 |
