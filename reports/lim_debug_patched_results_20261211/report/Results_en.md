@@ -6,7 +6,7 @@ Our primary criterion is a positive held-out log-density gain with BH q < .05 ac
 
 ## 7.1 Surprisal and Attentional Features
 
-Source reading is still predicted most consistently by `x2cont`, at both levels and in both samples: Δllh = 0.009965, q = 0.00173 (word) and Δllh = 0.014671, q = 0.001 (segment) in paired; Δllh = 0.009415, q = 0.00124 and Δllh = 0.013427, q = 0.0007 in full. Monolingual surprisal still predicts source-word reading (Δllh = 0.003393, q = 0.0486 paired; Δllh = 0.003124, q = 0.0265 full). `tgtseq2x` no longer passes in full.
+Source reading is still predicted most consistently by `x2cont`, at both levels and in both samples: Δllh = 0.009965, q = 0.00173 (word) and Δllh = 0.014671, q = 0.001 (segment) in paired; Δllh = 0.009415, q = 0.00124 and Δllh = 0.013427, q = 0.0007 in full. Monolingual surprisal still predicts source-word reading (Δllh = 0.003393, q = 0.0486 paired; Δllh = 0.003124, q = 0.0265 full); in paired this result is not robust to the zh-source repair (q = 0.0593 after it; see the sensitivity analysis). `tgtseq2x` no longer passes in full.
 
 Target reading changed most. `y2cont` predicts word reading in both samples (Δllh = 0.001821, q = 0.0161 paired; Δllh = 0.001288, q = 0.0186 full). No single predictor passes at the segment level any more: `y2cont` no longer passes in paired, and MT surprisal, which passed in both samples with V10, no longer passes in either (Δllh = 0.000120, q = 0.552 paired; Δllh = 0.000967, q = 0.0757 full). Monolingual surprisal for target words narrowly misses the criterion in full (Δllh = 0.001508, q = 0.0511) and also does not pass in paired (Δllh = 0.001698, q = 0.0724).
 
@@ -381,6 +381,50 @@ q values are BH-adjusted over the 56 contrasts of each sample.
 
 **Consequence.** `num_only` and `div_only` are diagnostic mixtures, not new surprisal measures. The main analysis is unchanged. The check supports a limited statement: at least part of the drop in the pooled effect comes from dividing by fewer pieces, so this effect is sensitive to how zh/ja words are split into subwords.
 
+## Sensitivity analysis: the artificial word-start marker in zh source sentences
+
+E11 repairs the target side only. The Chinese source sentences of zh-pt (MS13) are still encoded word by word as in the authors' code, so every word gets an artificial `▁` in the NLLB input and an artificial space in the mGPT input. This test applies the same repair to the zh source sentences. Only these sessions were re-extracted; all other features are unchanged. The 106 pooled comparisons of each sample were refitted. zh-pt is not analysed as a language pair, so the 636 per-pair results are unchanged and only their BH q values move. The baseline is the acceptance run of the fused pipeline; its 742 results per sample equal those of this report (checked).
+
+The repair affects 21 sessions: 1,366 token-segment, 1,534 segment-token and 97 sentence-sentence rows (1.3%, 1.5% and 1.8%).
+
+### Features of the zh source rows (before → after; r between the two)
+
+| feature | token-segment | r | segment-token | r |
+|---|---|---|---|---|
+| source subwords per unit | 1.839 → 1.367 | — | 2.151 → 1.598 | — |
+| `mgpt_lim` | 3.613 → 3.999 | 0.869 | 3.536 → 4.012 | 0.868 |
+| `nllb_lim` | 2.967 → 2.915 | 0.974 | 2.933 → 2.883 | 0.976 |
+| `x2cont` | 0.476 → 0.462 | 0.945 | 0.460 → 0.442 | 0.943 |
+| `x2eos` | 17.492 → 14.782 | 0.974 | 17.421 → 14.818 | 0.977 |
+| `eos_xatt` | 36.516 → 28.118 | 0.998 | 36.002 → 27.739 | 0.998 |
+| `tgtseq2x` | 0.319 → 0.310 | 0.773 | 0.327 → 0.320 | 0.788 |
+| `cont2x` | 0.508 → 0.490 | 0.667 | 0.489 → 0.474 | 0.701 |
+
+The repair removes about 26% of the source subwords. `mgpt_lim` and `nllb_lim` are means per subword, so part of the rise in `mgpt_lim` comes from the smaller divisor.
+
+### Effect on the results
+
+| sample | pooled comparisons refitted | significant (before → after) | lost | gained | change / CI half-width: median | largest |
+|---|---|---|---|---|---|---|
+| paired | 106 | 124 → 121 | 3 | 0 | 0.016 | 0.155 |
+| full | 106 | 148 → 150 | 0 | 2 | 0.015 | 0.114 |
+
+| sample | scope | case | model | reference | Δllh | q | why |
+|---|---|---|---|---|---|---|---|
+| paired | all | src_token_TrtS | mgpt_lim | control | 0.003393 → 0.003070 | 0.04856 → 0.05931 | refitted |
+| paired | all | src_token_TrtS | mgpt_lim+tgtseq2x | control | 0.003977 → 0.003645 | 0.03876 → 0.05313 | refitted |
+| paired | da-en | tgt_segment_Dur | nllb_lim | control | 0.011373 → 0.011373 | 0.04937 → 0.05018 | BH ranking only |
+| full | all | src_token_TrtS | mgpt_lim+x2eos | control | 0.004914 → 0.004994 | 0.0584 → 0.04281 | refitted |
+| full | da-en | tgt_segment_Dur | nllb_lim+eos_xatt | control | 0.010455 → 0.010455 | 0.05005 → 0.04971 | BH ranking only |
+
+**In short: the effect is small, and the primary analysis stays as it is.** No pooled gain moved by more than 0.155 (paired) or 0.114 (full) half-widths of its original 95% interval; the medians are 0.016 and 0.015. The 5 comparisons that change classification have q between 0.0388 and 0.0593 before and after; for 2 of them only the BH ranking moved. The largest changes concern `eos_xatt` for target reading, which stays far from significance (q ≥ 0.24).
+
+**One conclusion is affected: monolingual surprisal for source-word reading.** It still passes in full (Δllh 0.003124 → 0.002908, q 0.0265 → 0.031). In paired it no longer passes (Δllh 0.003393 → 0.003070, q 0.0486 → 0.0593). In paired this result lies at the threshold and is not robust to the repair. No other single predictor changes classification.
+
+**Why the effect is small.** The affected rows are 1.3–1.8% of each grain and enter only the pooled analyses. For these rows themselves the change is not small (mean `eos_xatt` 36.5 → 28.1). Any analysis of the zh source sentences or of zh-pt on its own needs the repair first.
+
+**How it is handled.** The primary results and the three diagnostics of this report use features without this repair. The repair is not merged into the main pipeline; PATCHES records it as a known remaining deviation. The difference between before and after was not tested; the multiple of the interval half-width is a descriptive scale only.
+
 ## Comparison with the Author Script
 
 The primary counts are 226 of 530 for AUTHOR (row-level test), 124 of 742 for DEBUG/paired and 148 of 742 for DEBUG/full (source-group test). With the same source-group test, AUTHOR has 105. 21 AUTHOR comparisons are ineligible because a contributing fit did not converge.
@@ -447,12 +491,12 @@ Open-class words had longer mean reading and allocated production times than fun
 
 The BH family of each pipeline/sample is the declared primary analysis (AUTHOR 530, DEBUG 742). Within it, Holm retains 37 (paired) and 53 (full) DEBUG comparisons. With 19,999 draws, the smallest possible DEBUG p is 0.00005. This is above the first Holm threshold over all 2,014 tests, so joint Holm cannot reject at this resolution. The AUTHOR test (1,000 draws, 530 tests) has the same limit.
 
-The V11 runs support MT surprisal as a predictor of production duration. They also support a selective additional role of encoder context attention (source reading), decoder context attention (target words, production duration) and decoder entropy (segment duration). Monolingual surprisal passes only for source-word reading. For target reading, the pooled MT-surprisal effect of the previous report does not survive the zh/ja encoding repair. The effect persists within en-hi and en-da, and it depends on averaging surprisal per subword. EOS-directed attention and a negative fidelity–fluency relation remain unsupported.
+The V11 runs support MT surprisal as a predictor of production duration. They also support a selective additional role of encoder context attention (source reading), decoder context attention (target words, production duration) and decoder entropy (segment duration). Monolingual surprisal passes only for source-word reading, and in paired this result is not robust to the zh-source repair. For target reading, the pooled MT-surprisal effect of the previous report does not survive the zh/ja encoding repair. The effect persists within en-hi and en-da, and it depends on averaging surprisal per subword. EOS-directed attention and a negative fidelity–fluency relation remain unsupported.
 
 Source-group inference is conditional on the fitted predictions and does not include parameter uncertainty or crossed translator dependence.
 
 ## Provenance
 
-V11 features and Translog were checked against the hashes recorded by the Mogon runs before any table was built. All per-row results come from the returned task files of the main runs (742 comparisons per sample). The ja/zh diagnostic (jobs 937911, 937912), the sum check (jobs 939520, 939521) and the divisor check (jobs 942588, 942589) were summarised on Mogon. The common-row comparison with AUTHOR was recomputed locally and agrees with the Mogon version. The EOS sensitivity path (DEBUG-EOS) was not rerun: in the 2026-12-09 report it changed no classification. The cross-checks against lim_final are in that report.
+V11 features and Translog were checked against the hashes recorded by the Mogon runs before any table was built. All per-row results come from the returned task files of the main runs (742 comparisons per sample). The ja/zh diagnostic (jobs 937911, 937912), the sum check (jobs 939520, 939521) and the divisor check (jobs 942588, 942589) were summarised on Mogon. The common-row comparison with AUTHOR was recomputed locally and agrees with the Mogon version. The EOS sensitivity path (DEBUG-EOS) was not rerun: in the 2026-12-09 report it changed no classification. The cross-checks against lim_final are in that report. The zh-source sensitivity analysis (jobs 971597–971601) was run on Mogon; its returned comparison tables were checked here against the results of this report.
 
 Reference: Lim, Z. W., Vylomova, E., Kemp, C., & Cohn, T. (2024). Predicting Human Translation Difficulty with Neural Machine Translation. Transactions of the Association for Computational Linguistics, 12, 1479–1496. https://aclanthology.org/2024.tacl-1.81/
