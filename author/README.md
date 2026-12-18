@@ -7,7 +7,7 @@ The authors' code and published data, from [their repository](https://github.com
 | Path | Content |
 |---|---|
 | `author_src/` | Original code, unchanged; does not run |
-| `src/` | The same code made to run, errors not fixed |
+| `src/` | The same code made to run (E1, E2), plus E4; other errors not fixed. Not used, except `train_util.py`, which the notebook imports |
 | `result-analysis.ipynb` | Original analysis notebook |
 | `data/translog.json` | Texts and tokens of all translation sessions |
 | `reference/` | Published features (`attention-norm/` in their repository) |

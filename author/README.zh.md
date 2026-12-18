@@ -7,7 +7,7 @@
 | 路径 | 内容 |
 |---|---|
 | `author_src/` | 原始代码，未改动；无法运行 |
-| `src/` | 同一份代码改到能运行，错误未修正 |
+| `src/` | 同一份代码改到能运行（E1、E2），另含 E4；其他错误未修正。未被使用，只有 `train_util.py` 被 notebook 导入 |
 | `result-analysis.ipynb` | 原始分析 notebook |
 | `data/translog.json` | 所有翻译 session 的文本和 token |
 | `reference/` | 公开的特征（在作者仓库中为 `attention-norm/`） |
