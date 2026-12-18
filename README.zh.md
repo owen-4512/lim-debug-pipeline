@@ -33,7 +33,70 @@
 
    paired 样本（只含作者也发表了的行）：先运行 `python make_paired_reference.py attention-norm_debug author/reference runs/paired_reference`，再给两条命令都加上 `--sample paired --reference runs/paired_reference`，并换一个 `--out`。
 
-在 Mogon 上，`bash mogon/submit.sh` 会完成以上全部步骤并核对结果（[运行手册](mogon/RUNBOOK.zh.md)）。
+在 Mogon 上，`bash mogon/submit.sh` 会完成以上全部步骤并核对结果（[运行手册](mogon/RUNBOOK.zh.md)）。上面和下面的命令都不需要 Mogon 或 Slurm。
+
+## 诊断
+
+报告中的三项诊断（ja/zh 诊断、总和检验、除数检验；方法和结果见[报告](reports/lim_debug_patched_results_20261211/report/Results_zh.md)）把上面的主运行（`runs/DEBUG_full`、`runs/DEBUG_paired`）与不含 E11 的同一流水线（V10）作比较。它们只重新拟合目标端的情形，并且一律用 `--sample paired`：样本是 paired 还是 full，由 `--reference` 中的行清单决定。
+
+1. V10：不含 E11 的代码、它的特征（用这份代码做第 1 步）和它的两次主运行。它的 paired 样本直接与公开的 TSV 匹配：
+
+   ```bash
+   mkdir -p v10 && cp -r src_debug v10/ && (cd v10 && patch -R -p1 < ../patches/extraction_v10_to_v11_E11.diff)
+   # 用 v10/src_debug/nmt_attention.py 做第 1 步，--outputf attention-norm_v10/nllb-features-GRAIN.tsv
+   for t in $(seq 0 239); do
+       python run_notebook.py --mode cv --task $t --features attention-norm_v10 --out runs/V10_full
+       python run_notebook.py --mode cv --task $t --features attention-norm_v10 --sample paired --reference author/reference --out runs/V10_paired
+   done
+   ```
+
+   报告所用的 V10 运行是用上一个包（2026-12-07）的 notebook 做的。它与 `result-analysis_debug.ipynb` 的区别只在选择语言对的规则（N3）；合并模型相同。
+
+2. 共用设置和重新拟合的循环（`refit 目录 "条件" "任务"`）：
+
+   ```bash
+   T=author/data/translog.json V10=attention-norm_v10 V11=attention-norm_debug
+   JA=runs/ja_check SUM=runs/sum_check DIV=runs/divisor_check
+   refit() {
+       for c in $2; do for s in paired full; do for t in $3; do
+           python run_notebook.py --mode cv --task $t --features $1/features/$c \
+               --sample paired --reference $1/reference/${c}_$s --out $1/runs/${c}_$s
+       done; done; done
+   }
+   main_runs() { for s in paired full; do echo --run V10/$s=runs/V10_$s:$V10 --run V11/$s=runs/DEBUG_$s:$V11; done; }
+   ```
+
+   任务编号沿用 `run_notebook.py`：结果集 × 60 + 情形 × 10 + 折，结果集 0 为 all、1 为 surp、2 为 lpair；情形 2–5 是目标端。
+
+3. ja/zh 诊断（800 次重新拟合）：
+
+   ```bash
+   python make_ja_check_inputs.py $V10 $V11 author/reference $JA
+   refit $JA "ja_only zh_only v10len v10_noja v11_noja" "$(seq 20 59) $(seq 80 119)"
+   python split_by_language.py --translog $T --side tgt --out $JA/summary $(main_runs) \
+       $(for s in paired full; do for c in ja_only zh_only v10len v10_noja v11_noja; do echo --run $c/$s=$JA/runs/${c}_$s:$JA/features/$c; done; done)
+   ```
+
+4. 总和检验（720 次重新拟合；需要 ja/zh 诊断的运行）：
+
+   ```bash
+   python make_sum_check_inputs.py $V10 $V11 author/reference $SUM
+   refit $SUM "v10sum v11sum v11sum_v10len" "$(seq 20 59) $(seq 80 119) $(seq 140 179)"
+   split=$(for s in paired full; do for c in v10sum v11sum v11sum_v10len; do echo --run $c/$s=$SUM/runs/${c}_$s:$SUM/features/$c; done; done)
+   python split_by_language.py --translog $T --side tgt --out $SUM/summary $split
+   python contrast_conditions.py --translog $T --out $SUM/summary/contrasts.tsv $(main_runs) \
+       $(for s in paired full; do for c in zh_only ja_only v10len; do echo --run $c/$s=$JA/runs/${c}_$s:$JA/features/$c; done; done) $split
+   ```
+
+5. 除数检验（160 次重新拟合；需要 ja/zh 诊断的 `v10len` 运行）：
+
+   ```bash
+   python make_divisor_check_inputs.py $V10 $V11 author/reference $DIV
+   refit $DIV "num_only div_only" "$(seq 20 59)"
+   python contrast_divisor.py --translog $T --out $DIV/summary \
+       $(for s in paired full; do echo --run V10/$s=runs/V10_$s:$V10 --run v10len/$s=$JA/runs/v10len_$s:$JA/features/v10len
+         for c in num_only div_only; do echo --run $c/$s=$DIV/runs/${c}_$s:$DIV/features/$c; done; done)
+   ```
 
 ## 内容
 
@@ -47,9 +110,9 @@
 | `compare_runs.py` | 各次运行之间的对比 |
 | `author/` | 作者的代码和公开数据，来自[作者的仓库](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT)（MIT 许可）：`data/translog.json` 和 `reference/` 中的特征表（在作者仓库中为 `attention-norm/`）。哈希见 `author/DATA_SHA256SUMS` |
 | `patches/` | 相对原代码的差异 |
-| `mogon/` | Slurm 作业和[运行手册](mogon/RUNBOOK.zh.md) |
+| `mogon/` | 美因茨大学集群的 Slurm 作业和[运行手册](mogon/RUNBOOK.zh.md)。复现时不需要：它们记录报告所用的运行是怎样做出来的（参数、输入、哈希核对） |
 | `tests/`、`check_wt_independent.py` | 测试和独立核对 |
-| `make_{ja,sum,divisor}_check_inputs.py`、`split_by_language.py`、`contrast_*.py` | 主运行之后的诊断：ja/zh 诊断、总和检验、除数检验（运行手册第 4 节） |
+| `make_{ja,sum,divisor}_check_inputs.py`、`split_by_language.py`、`contrast_*.py` | 主运行之后的诊断：ja/zh 诊断、总和检验、除数检验（见[诊断](#诊断)） |
 | `reports/lim_debug_patched_results_20261211/` | 中英文[结果报告](reports/lim_debug_patched_results_20261211/README.zh.md)，附图和表 |
 
 ## 不在仓库里的内容

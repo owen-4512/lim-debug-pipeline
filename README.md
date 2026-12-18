@@ -33,7 +33,70 @@ The files are named after the authors' files, with `debug` added:
 
    For the paired sample (only rows that the authors also published), first run `python make_paired_reference.py attention-norm_debug author/reference runs/paired_reference`. Then add `--sample paired --reference runs/paired_reference` to both commands and use another `--out`.
 
-On Mogon, `bash mogon/submit.sh` does all of this and checks the result ([runbook](mogon/RUNBOOK.md)).
+On Mogon, `bash mogon/submit.sh` does all of this and checks the result ([runbook](mogon/RUNBOOK.md)). The commands above and below do not need Mogon or Slurm.
+
+## Diagnostics
+
+The report's three diagnostics (ja/zh, sum check, divisor check; methods and results in the [report](reports/lim_debug_patched_results_20261211/report/Results_en.md)) compare the main runs above (`runs/DEBUG_full`, `runs/DEBUG_paired`) with the same pipeline without E11 (V10). They refit only the target-side cases, always with `--sample paired`: the sample (paired or full) is fixed by the row list in `--reference`.
+
+1. V10: the code without E11, its features (step 1 with this code) and its two main runs. Its paired sample is matched directly against the published TSVs:
+
+   ```bash
+   mkdir -p v10 && cp -r src_debug v10/ && (cd v10 && patch -R -p1 < ../patches/extraction_v10_to_v11_E11.diff)
+   # step 1 with v10/src_debug/nmt_attention.py and --outputf attention-norm_v10/nllb-features-GRAIN.tsv
+   for t in $(seq 0 239); do
+       python run_notebook.py --mode cv --task $t --features attention-norm_v10 --out runs/V10_full
+       python run_notebook.py --mode cv --task $t --features attention-norm_v10 --sample paired --reference author/reference --out runs/V10_paired
+   done
+   ```
+
+   The V10 runs behind the report were made with the notebook of the previous package (2026-12-07). It differs from `result-analysis_debug.ipynb` only in the rule that selects the language pairs (N3); the pooled models are the same.
+
+2. Shared settings and the refit loop (`refit DIR "CONDITIONS" "TASKS"`):
+
+   ```bash
+   T=author/data/translog.json V10=attention-norm_v10 V11=attention-norm_debug
+   JA=runs/ja_check SUM=runs/sum_check DIV=runs/divisor_check
+   refit() {
+       for c in $2; do for s in paired full; do for t in $3; do
+           python run_notebook.py --mode cv --task $t --features $1/features/$c \
+               --sample paired --reference $1/reference/${c}_$s --out $1/runs/${c}_$s
+       done; done; done
+   }
+   main_runs() { for s in paired full; do echo --run V10/$s=runs/V10_$s:$V10 --run V11/$s=runs/DEBUG_$s:$V11; done; }
+   ```
+
+   Task numbers are those of `run_notebook.py`: result set × 60 + case × 10 + fold, with result sets 0 all, 1 surp, 2 lpair; cases 2–5 are the target side.
+
+3. ja/zh diagnostic (800 refits):
+
+   ```bash
+   python make_ja_check_inputs.py $V10 $V11 author/reference $JA
+   refit $JA "ja_only zh_only v10len v10_noja v11_noja" "$(seq 20 59) $(seq 80 119)"
+   python split_by_language.py --translog $T --side tgt --out $JA/summary $(main_runs) \
+       $(for s in paired full; do for c in ja_only zh_only v10len v10_noja v11_noja; do echo --run $c/$s=$JA/runs/${c}_$s:$JA/features/$c; done; done)
+   ```
+
+4. Sum check (720 refits; needs the ja/zh runs):
+
+   ```bash
+   python make_sum_check_inputs.py $V10 $V11 author/reference $SUM
+   refit $SUM "v10sum v11sum v11sum_v10len" "$(seq 20 59) $(seq 80 119) $(seq 140 179)"
+   split=$(for s in paired full; do for c in v10sum v11sum v11sum_v10len; do echo --run $c/$s=$SUM/runs/${c}_$s:$SUM/features/$c; done; done)
+   python split_by_language.py --translog $T --side tgt --out $SUM/summary $split
+   python contrast_conditions.py --translog $T --out $SUM/summary/contrasts.tsv $(main_runs) \
+       $(for s in paired full; do for c in zh_only ja_only v10len; do echo --run $c/$s=$JA/runs/${c}_$s:$JA/features/$c; done; done) $split
+   ```
+
+5. Divisor check (160 refits; needs the ja/zh run `v10len`):
+
+   ```bash
+   python make_divisor_check_inputs.py $V10 $V11 author/reference $DIV
+   refit $DIV "num_only div_only" "$(seq 20 59)"
+   python contrast_divisor.py --translog $T --out $DIV/summary \
+       $(for s in paired full; do echo --run V10/$s=runs/V10_$s:$V10 --run v10len/$s=$JA/runs/v10len_$s:$JA/features/v10len
+         for c in num_only div_only; do echo --run $c/$s=$DIV/runs/${c}_$s:$DIV/features/$c; done; done)
+   ```
 
 ## Contents
 
@@ -47,9 +110,9 @@ On Mogon, `bash mogon/submit.sh` does all of this and checks the result ([runboo
 | `compare_runs.py` | Compares runs with each other |
 | `author/` | The authors' code and published data, from [their repository](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT) (MIT license): `data/translog.json` and the feature tables in `reference/` (`attention-norm/` in their repository). Hashes in `author/DATA_SHA256SUMS` |
 | `patches/` | Diffs against the original code |
-| `mogon/` | Slurm jobs and the [runbook](mogon/RUNBOOK.md) |
+| `mogon/` | Slurm jobs for the cluster of the University of Mainz and the [runbook](mogon/RUNBOOK.md). Not needed to replicate: they record how the runs behind the report were made (parameters, inputs, hash checks) |
 | `tests/`, `check_wt_independent.py` | Tests and an independent check |
-| `make_{ja,sum,divisor}_check_inputs.py`, `split_by_language.py`, `contrast_*.py` | Diagnostics after the main runs: ja/zh diagnostic, sum check, divisor check (section 4 of the runbook) |
+| `make_{ja,sum,divisor}_check_inputs.py`, `split_by_language.py`, `contrast_*.py` | Diagnostics after the main runs: ja/zh diagnostic, sum check, divisor check (see [Diagnostics](#diagnostics)) |
 | `reports/lim_debug_patched_results_20261211/` | [Results report](reports/lim_debug_patched_results_20261211/README.md) in English and Chinese, with figures and tables |
 
 ## Not in this repository
