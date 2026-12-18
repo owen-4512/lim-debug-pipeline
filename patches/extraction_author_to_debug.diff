@@ -199,7 +199,7 @@
                          logits = output.logits
  
                          # attention: (bsz, nlayers, nheads, tgt_len, src_len)
-@@ -125,10 +230,10 @@
+@@ -125,31 +230,35 @@
                                            0).permute(1, 0, 2, 3, 4)
  
                          # lm output
@@ -213,7 +213,9 @@
  
  
                          for i, (src_ids, src_ids_lm, src_tids_lm, tgt_ids, tgt_tids, tgt_ids_lm, tgt_tids_lm, \
-@@ -137,16 +242,20 @@
+                                 src_toks, tgt_toks, src_posq, tgt_posq, src_segid, tgt_segid, \
+-                                xatt, eatt, datt, logit, src_oologit, tgt_oologit, y) in enumerate(zip(
++                                xatt, eatt, datt, logit, src_oologits, tgt_oologit, y) in enumerate(zip(
                              src_token_ids, src_token_ids_lm, src_tokenized_lm["input_ids"], tgt_token_ids, tgt_tokenized["input_ids"],
                              tgt_token_ids_lm, tgt_tokenized_lm["input_ids"], src_tokens, tgt_tokens, src_posqs, tgt_posqs,
                              src_segids, tgt_segids, x_att, enc_att, dec_att, logits, src_oologits, tgt_oologits, ys)):
@@ -232,11 +234,25 @@
  
                              y2srcseq_ent, y2eos, y2cont, y2y, y_ent = \
 -                                tgt_seq_att(xatt, datt, tgt_ids, dummy=args.dummy_attention, normalize=args.normalize)
+-
+-
+-                            src_surprisal = xentropy(src_oologit[src_ids_lm], src_tids_lm[src_ids_lm]).item()
 +                                tgt_seq_att(xatt, datt, tgt_ids, dummy=args.dummy_attention, normalize=args.normalize, tgt_mask=tgt_tokenized['attention_mask'][i])
++
++
++                            src_surprisal = xentropy(src_oologits[src_ids_lm], src_tids_lm[src_ids_lm]).item()
+                             if args.normalize:
+                                 src_len = len(src_ids_lm)
+                                 src_surprisal /= src_len
+@@ -164,7 +273,6 @@
+                                 xmi = (output_only_xent - xent)
  
- 
-                             src_surprisal = xentropy(src_oologits[src_ids_lm], src_tids_lm[src_ids_lm]).item()
-@@ -176,6 +285,29 @@
+                                 tgt_surprisal = output_only_xent
+-
+                                 if args.normalize:
+                                     tgt_len = tgt_ids.size(0)
+                                     xent /= tgt_len
+@@ -177,6 +285,29 @@
                                  xmi = np.nan
                                  tgt_surprisal = np.nan
  
@@ -266,7 +282,7 @@
                              str_src_ids = '+'.join(list(map(str, src_ids.tolist())))
                              str_tgt_ids = '+'.join(list(map(str, tgt_ids.tolist()))) if tgt_ids is not None else "nan"
                              line = [dataset.src_lang, dataset.tgt_lang, session['study'], session['session_id'], src_toks, tgt_toks,
-@@ -186,6 +318,7 @@
+@@ -187,6 +318,7 @@
                                                                   y2eos, y2cont, y2y, y_ent]]
  
                              line += list(map(str, y.tolist()))
