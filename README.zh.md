@@ -142,6 +142,14 @@
 
 README、PATCHES 和运行手册都有中英文两版（`X.md` 为英文，`X.zh.md` 为中文）。修改其中一版时，请同时更新另一版。
 
+## 引用
+
+引用本仓库请使用 [CITATION.cff](CITATION.cff)（即 GitHub 页面上的 “Cite this repository” 按钮）。请同时引用原论文：Lim, Z. W., Vylomova, E., Kemp, C., & Cohn, T. (2024). Predicting Human Translation Difficulty with Neural Machine Translation. *Transactions of the Association for Computational Linguistics*, 12, 1479–1496. https://doi.org/10.1162/tacl_a_00714
+
+## 联系
+
+有问题、发现错误或代码运行不了：请提 issue，或写信给 Yuxin Chen，ychen06@uni-mainz.de。
+
 ## 许可
 
 MIT，见 [LICENSE](LICENSE)。`author/` 中作者的原代码（`src_debug/` 和两个 notebook 由它改出）保留其自己的 MIT 许可证（`author/author_src/LICENSE`）。
