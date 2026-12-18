@@ -2,7 +2,7 @@
 
 <p align="right"><kbd><b>English</b></kbd> <a href="ABOUT.zh.md"><kbd>中文</kbd></a></p>
 
-The authors' `src/` from [their repository](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT), with the authors' README and license (MIT). The files are identical to those in their repository, except for one variable name in `nmt_attention.py`: `src_oologits` here, `src_oologit` there. Small errors keep it from running; `../src/` is the version made to run.
+The authors' `src/` from [their repository](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT), with the authors' README and license (MIT). The files are unchanged, byte for byte as in their repository at commit `2265d5c`. Small errors keep it from running; `../src/` is the version made to run.
 
 | File | Content |
 |---|---|
