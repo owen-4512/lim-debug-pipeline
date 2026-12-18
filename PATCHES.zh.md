@@ -15,7 +15,7 @@ notebook 补丁由 `tools/build_notebooks.py` 生成：每处替换都必须恰�
 
 | 路径 | 内容 |
 |---|---|
-| `author/author_src/` | 作者原提取代码，从 `lim_author_snapshot_mogon_20261118.tar.gz` 解出。与公开版相同，只有 `nmt_attention.py` 中一个变量的名字不同（`src_oologit` → `src_oologits`），不影响结果 |
+| `author/author_src/` | 作者原提取代码，未作任何改动：作者仓库 commit `2265d5c` 中的 `src/`。`src_debug/` 和 `author/src/` 沿用第一作者给我们的那份代码中的一个循环变量名（`nmt_attention.py` 中是 `src_oologits`，而不是 `src_oologit`），不影响结果；diff 中可以看到这一处 |
 | `author/result-analysis.ipynb` | 在本地运行过的作者 notebook（sha256 `3c7e1fcf…`）。与公开版相比，多了 6 个安装和导入包的单元，运行输出也不同；分析代码相同。输出中本地路径里的用户名已替换为 `USER` |
 | `author/src/train_util.py`, `author/data/translog.json`, `author/reference/*.tsv` | 作者原文件，与公开版相同 |
 | `author/src/`（其余四个文件） | 作者的提取代码，加上运行所需的改动（E1、E2 中的本地模型）和 E4。本仓库没有任何脚本或结果用到它 |
