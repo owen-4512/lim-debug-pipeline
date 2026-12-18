@@ -1,0 +1,49 @@
+cff-version: 1.2.0
+message: "If you use this replication, please cite it as below, together with the original paper by Lim et al. (2024)."
+type: software
+title: "Debugged replication pipeline for Lim et al. (TACL 2024)"
+abstract: >-
+  A replication of Lim, Vylomova, Kemp and Cohn (2024), Predicting Human
+  Translation Difficulty with Neural Machine Translation. Minimal patches to the
+  authors' code: E1-E11 for feature extraction and N0-N11 for the analysis notebook.
+authors:
+  - family-names: Schaeffer
+    given-names: Moritz
+    affiliation: Johannes Gutenberg University Mainz
+  - family-names: Chen
+    given-names: Yuxin
+    email: ychen06@uni-mainz.de
+    affiliation: Johannes Gutenberg University Mainz
+repository-code: "https://github.com/owen-4512/lim-debug-pipeline"
+license: MIT
+keywords:
+  - replication
+  - translation difficulty
+  - neural machine translation
+  - translation process research
+references:
+  - type: article
+    title: "Predicting Human Translation Difficulty with Neural Machine Translation"
+    authors:
+      - family-names: Lim
+        given-names: Zheng Wei
+      - family-names: Vylomova
+        given-names: Ekaterina
+      - family-names: Kemp
+        given-names: Charles
+      - family-names: Cohn
+        given-names: Trevor
+    journal: "Transactions of the Association for Computational Linguistics"
+    volume: 12
+    start: 1479
+    end: 1496
+    year: 2024
+    doi: 10.1162/tacl_a_00714
+    url: "https://aclanthology.org/2024.tacl-1.81/"
+  - type: software
+    title: "pred-trans-difficulty-NMT"
+    authors:
+      - family-names: Lim
+        given-names: Zheng Wei
+    repository-code: "https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT"
+    license: MIT
