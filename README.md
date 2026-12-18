@@ -142,6 +142,14 @@ The report's three diagnostics (ja/zh, sum check, divisor check; methods and res
 
 The README, the patch notes and the runbook exist in English (`X.md`) and Chinese (`X.zh.md`). When you change one version, update the other as well.
 
+## Citation
+
+To cite this repository, use [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository" button). Please cite the original paper as well: Lim, Z. W., Vylomova, E., Kemp, C., & Cohn, T. (2024). Predicting Human Translation Difficulty with Neural Machine Translation. *Transactions of the Association for Computational Linguistics*, 12, 1479–1496. https://doi.org/10.1162/tacl_a_00714
+
+## Contact
+
+Questions, corrections or problems with running the code: open an issue, or write to Yuxin Chen, ychen06@uni-mainz.de.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). The authors' code in `author/`, from which `src_debug/` and the notebooks are derived, keeps its own MIT license (`author/author_src/LICENSE`).
