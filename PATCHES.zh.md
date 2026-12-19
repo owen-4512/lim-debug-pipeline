@@ -50,12 +50,23 @@ notebook 补丁由 `tools/build_notebooks.py` 生成：每处替换都必须恰�
 
 WT = raw − cost(词前边界) + cost(词后边界)
 
-其中边界的代价是在该位置上落到“词界集合”的负对数概率。具体改动：
+其中边界的代价是在该位置上落到“词界集合”的负对数概率。
+
+理由（Oh & Schuler, 2024：Oh, B.-D., & Schuler, W. (2024). Leading Whitespaces of Language Models' Subword Vocabulary Pose a Confound for Calculating Word Probabilities. *Proceedings of EMNLP 2024*, 3464–3472）。NLLB 和 mGPT 与大多数子词分词器一样，把空格并入下一个词的开头（`▁`、`Ġ`）。如果像作者的代码那样，把一个词的概率算成其子词概率的乘积：
+
+- “这个词到此结束”（后面接空格）的概率从来没有算过，所有词的概率加起来可以超过 1（论文定理 1）。例如 P(␣mat ron) ≤ P(␣mat) 恒成立，尽管在 *I was a … in France* 里 *matron* 比 *mat* 更合适。
+- 词在哪里结束的难度被算到下一个词上：在 *I was a mat in* 里，*mat* 的别扭（模型预期后面接 *ron*）落在了 *in* 上。
+- 读者能看到下一个词从哪里开始（自定步速阅读里直接看到，眼动阅读里通过副中央凹看到），而子词求和让模型仍在猜这个词是否还没结束。TrtS、TrtT 都是眼动指标。
+
+WT 解码（论文公式 5；Pimentel & Meister, 2024, *How to Compute the Probability of a Word* 提出了同样的方法）把每个词词首空格的概率移给前一个词。这样词概率的总和为 1（论文附录 A），模型本身不变。本地用 NLLB-600M 核对，得到与论文图 1 相同的排序反转：*mat* 与 *matron* 按子词求和是 14.49 与 14.83 bits，WT 后是 20.49 与 14.96 bits。WT 改的是词 surprisal 的定义，不是修作者代码里的错误。采用它是因为它才是正确的词概率，不是因为拟合更好：Oh & Schuler 发现 WT 对自然阅读时间的拟合更差，Pimentel & Meister 则报告小幅改善。
+
+具体改动：
 
 - `WTScorer` 从项目的 `nmt_attention_wt.py` 移植过来。`WTDataset` 改写 `get_rel_ids`，在子词下标之外同时返回词边界。
 - NLLB 的词界集合是 `▁` 开头的子词加 EOS。
 - mGPT 的词界集合是 `Ġ` 开头的子词。mGPT 的输入改为带空格：第一个词之后的每个词都写成 `" " + word`。
 - `prefix_lm`（E5）在 BOS 后保留全部 id，所以 `logits[L]` 给出最后一个 token 之后的预测。
+- 含多个词的单位（片段级）只保留最外侧两个边界的代价，内部边界相互抵消。句首第一个词保留其词前边界的代价（不除以它）。
 - 主列 `xent`、`src_surp`、`tgt_surp`、`xmi` 改为 WT 值，归一化方式不变。
 - 新增 7 列：
   - `xent_raw`、`xmi_raw`、`src_surp_raw`、`tgt_surp_raw`：原子词求和值，供回归检验；
@@ -67,7 +78,7 @@ WT = raw − cost(词前边界) + cost(词后边界)
 - 作者原码 `data_util.py` 的 `tokenize_sequence` 对每个 CRITT 词单独调用 NLLB 分词器，每个词前都会加 `▁`。中文、日文书写时不加空格，所以这是人工的词界。
 - E11 对 zh/ja 仍然逐词编码，作者的词对齐（`get_rel_ids`）不变；但第一个词之后的词用关闭 Metaspace 前缀的分词器编码（`nospace_encoder`），只有句首词保留 `▁`，与整句输入一致。
 - mGPT（E10 的带空格输入）：zh/ja 不加空格。
-- WT：zh/ja 文本里没有词界标记，可移位的边界不存在，所以 zh/ja 的 WT 等于原始子词求和（`WTScorer.score(..., spaced=False)`）。这样也就不涉及 EOS：zh/ja 的 `*_eos` 列等于原始和。
+- WT：zh/ja 文本里没有词界标记，可移位的边界不存在（Oh & Schuler, 2024 也指出，这个问题未必适用于书写不用空格的语言），所以 zh/ja 的 WT 等于原始子词求和（`WTScorer.score(..., spaced=False)`）。这样也就不涉及 EOS：zh/ja 的 `*_eos` 列等于原始和。
 - 本地验证（`tests/test_e11.py`，transformers 4.57 与 5.9 都通过）：Translog 中 2983 个 zh 句、2868 个 ja 句，第一个词之后不再有词首 `▁`，没有词分不到子词；NLLB 子词数 zh 117,529 → 85,524，ja 112,369 → 85,999；da、de 的编码不变。
 - 仍然保留的差异：子词边界被迫落在 CRITT 词边界上（例如 ja 的 `こと|に` 不会合成 `ことに`）。与整句自然编码完全相同的句子，zh 约 36%，ja 约 4%。CRITT 词内的真实空格（例如 `マイル x`）保留其 `▁`。
 - E11 改变了 `tgt_token_ids`，而它是 paired 样本与发表的 TSV 匹配用的十个身份列之一。因此 `src_debug/make_paired_reference.py` 对目标语言为 zh/ja 的行按其余九列匹配。
@@ -109,16 +120,17 @@ WT = raw − cost(词前边界) + cost(词后边界)
 
 **N1** 的改动：
 
-- 删除 `y_ent` 的 `fillna(0)`。
-- 参照模型（control 和 surp-control）改为在特征模型的有限值行上重新拟合，并在同一批测试行上打分。
+- 删除 `y_ent` 的 `fillna(0)`。`y_ent` 只在目标单位是句首第一个词且只有一个子词时缺失（segment-token 粒度 2,984 个缺失行中的 2,983 个）。这时 query 只能注意到一个 key，它的熵和用来归一化的均匀熵都是 0，比值 0/0 没有定义。作者的注释（“first token entropy always 0”）说的是归一化之前的熵。若填 0，这些行会得到“注意力完全集中”这个极端值，而其他行没有一个是 0，且只出现在句首。所以保留缺失，含 `y_ent` 的模型只用它有定义的行（见下一条）。
+- 参照模型（control 和 surp-control）改为在特征模型的有限值行上重新拟合，并在同一批测试行上打分。否则特征模型和它的参照会在不同的训练行上拟合，留出增益里就混进了两个样本的差异。
 - 组合模型对 control 的增益不再借用 `all_results` 里的 control 拟合，而是用同一批行上的 `test_llh_delta_base`。
 - 每个增益携带的收敛标志，来自它背后的那几次拟合。
 
 **N3：哪些语向做单独的 OLS 分析**（cell 40、41、54、55）。这个筛选不删除任何数据：所有语向的行都留在 all 范围的混合模型里。
 
 - 作者的规则：任何一折的测试行 ≤100 或训练行 ≤500，就跳过该语向。在作者原来的分折下，en-da、en-de、en-hi、en-zh 通过，与论文一致。
-- 在修正后的分折下（269 个源句分成十折；paired 样本的行来自其中 236 个），这条规则会因为单独一折太小而去掉语向：en-de 有一折只有 82 个测试行，paired 样本下 en-da 有一折只有 10 个。
-- debug 版仍然运行并打印作者的规则，但实际采用合并口径：十折测试行合计 > 10 × 100，且每折训练行 > 500。理由是源句组检验本来就合并十折。
+- 作者的分折本身有错：每折取 ⌊n/10⌋ 个源句，余下的源句不进入任何测试折（作者 281 个句子编号中的 1 个；修正后 269 个源句组中的 9 个）。`np.array_split` 让每个源句恰好进入一个测试折。
+- 逐折规则本身不是代码错误，但在修正后的分折下（269 个源句分成十折；paired 样本的行来自其中 236 个），它的结果取决于分折的随机抽样，而不是该语向有多少数据：en-de 有一折只有 82 个测试行，paired 样本下 en-da 有一折只有 10 个，两者都会被去掉。
+- debug 版仍然运行并打印作者的规则，但实际采用合并口径：十折测试行合计 > 10 × 100，且每折训练行 > 500。这让筛选与合并十折的检验（N6）一致。这是改了规则：单独分析的语向是 6 个，不是论文的 4 个，所以分语向结果只有这 4 个能与论文比较。
 - 达到 count_thresh 的 6 个候选语向在 paired 和 full 下全部通过：da-en、en-da、en-de、en-es、en-hi、en-zh。比较数因此为 742（7 个范围 × 106）。
 - da-en 在 fold 2 和 6 没有测试行。`linear_regression` 遇到空测试集时不调用 `predict`，这一折不贡献得分。
 
