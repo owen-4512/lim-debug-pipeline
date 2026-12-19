@@ -143,11 +143,13 @@ WT 解码（论文公式 5；Pimentel & Meister, 2024, *How to Compute the Proba
 
 ## 4. 未打补丁、在报告中写明的项
 
-- zh/ja 的 NLLB 逐词编码带人工 `▁`：目标侧已由 E11 修正。zh-pt（MS13；有数据行的会话 21 个，占 1.3–1.8% 的行）的 zh 源句没有修正，NLLB 和 mGPT 都是如此。敏感性分析对这些源句做了同样的修正：按语言对的结果都没有变化，合并比较的增益变化都不超过原 95% 区间半宽的 0.155 倍；单语 surprisal 对源词阅读在 paired 中不再通过（q .0486 → .0593），在 full 中仍通过。见 `reports/lim_debug_patched_results_20261211/` 报告中的敏感性分析一节。
+- zh/ja 的 NLLB 逐词编码带人工 `▁`：目标侧已由 E11 修正。zh-pt（MS13；有数据行的会话 21 个，占 1.3–1.8% 的行）的 zh 源句没有修正，NLLB 和 mGPT 都是如此。敏感性分析对这些源句做了同样的修正。分语向的比较没有重新拟合，增益和 p 值都不变；其中两项（da-en，每个样本一项）只因 BH 的 q 值移动而改变了分类。合并比较的增益变化都不超过原 95% 区间半宽的 0.155 倍。合并分析的单特征中，只有单语 surprisal 对源词阅读改变：在 paired 中不再通过（q .0486 → .0593），在 full 中仍通过。见 `reports/lim_debug_patched_results_20261211/` 报告中的敏感性分析一节。
 - 交叉注意力用“预测该词时”的 query，自注意力用“读入该词后”的 query。这是定义选择。
 - 句子级拟合不在任务选择内，也没有用于任何图表。
 - `standardize` 实际传入 `False`（登记表 D3），不构成问题。
 - buggy 版使用作者发表的特征 TSV。作者的原提取代码会停在 `.logit` 错误上，`lim_final` 的 AUTHOR 也是这样处理的。`author/src/` 让代码能运行，但其中也含 E4，没有任何结果用到它。
+- 作者 notebook 的三个单元在两版中都会报错：cell 34（特征的相关和 VIF，附图；当前的 SciPy 没有 `scipy.corrcoef`）、cell 36（每个语向的行数；pandas 拒绝会产生重复列 `count` 的合并）和 cell 46（每个语向的增益，附图；刻度标签数量不符）。`src_debug/run_notebook.py` 在比较表（cell 55）之后才运行它们，把错误记在 `logs/summary_status.json` 中，仍然写出 `SUMMARY_DONE`。Mogon 上的验收核对的是比较表，不是这些单元。报告的图和表由单独的脚本从比较表画出。
+- AUTHOR 分语向的置换检验 p 值在不同进程之间不能精确复现。buggy 版保留作者的代码：`lang_pairs` 是 Python 的 `set`，分语向的置换检验（1,000 次重抽样）都从同一个种子为 44 的随机数发生器取数。字符串集合的遍历顺序取决于 `PYTHONHASHSEED`，而 Python 每个进程都随机设定它，所以同一语向在不同运行中拿到不同的随机数，p 值在蒙特卡洛误差内变动。处在阈值附近的比较可能因此改变分类。合并检验在这些循环之前运行，不受影响；DEBUG 的源句组检验每项比较单独设种子，也不受影响。AUTHOR 按作者的写法保留。
 
 ## 5. 运行环境与本地验证
 
@@ -166,5 +168,5 @@ WT 解码（论文公式 5；Pimentel & Meister, 2024, *How to Compute the Proba
 | `tests/test_extraction.py` | WT 等于其定义并且可伸缩相消（偏移 0/1，有无 EOS）；拒绝破损的词界；`prefix_lm` 对齐；TTseg 标签读取 | 4/4 通过；标签测试在没有 E9 的代码上按预期失败 |
 | `tests/test_notebook_prep.py` | debug notebook 在 `lim_final` 输入特征上的分折、paired/full 样本量和源句组数；另跑一次不带 reference 的 full 样本（与 Mogon 的 full 配置相同） | 与 `lim_final` 的 `final_folds.tsv` 和 `sample_counts.tsv` 完全一致；不带 reference 时样本量相同，在插入空行的特征副本上也相同 |
 | `tests/test_notebook_scoring.py` | debug notebook 的 `cross_validate` 在 `lim_final` 输入上的逐行留出得分（tgt_segment_TrtT，fold 1） | 与 `lim_final` 的最大差 5e-12 |
-| `tests/test_row_identity.py` | `test_index` 就是 grain TSV 的行号；`checks/compare_runs.py` 重算的规范源句 ID 与 notebook 的一致（两版、四个 side/level） | 0 处不一致 |
+| `tests/test_row_identity.py` | `test_index` 就是 grain TSV 的行号；`checks/compare_runs.py` 重算的规范源句 ID 与 notebook 的一致（两版、四个 side/level）；debug notebook 的 paired 样本包含其 reference 的每一行（词层面） | 0 处不一致；88,156 和 88,079 行 |
 | `tests/test_compare_smoke.py` | 用少量 CV 任务的结果运行 `compare_runs.Run`：行身份、语向、收敛标志、源句组检验 | 通过 |
