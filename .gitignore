@@ -28,7 +28,7 @@ POS_unmatched_*.tsv
 POS_table_read_audit.tsv
 /reports/*/inputs/
 
-# Diagnostics: the V10 code copy and its features (README, Diagnostics)
+# Diagnostics: code and features of the control condition without E11 (V10) (README, Diagnostics)
 /v10/
 /attention-norm_v10/
 
