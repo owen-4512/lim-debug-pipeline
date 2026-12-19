@@ -139,7 +139,7 @@ The report's three diagnostics (ja/zh, sum check, divisor check; methods and res
 | `checks/` | Acceptance checks of features and results against those behind the report (`check_extraction.py`, `check_results.py`), comparison of runs (`compare_runs.py`), independent check of the word surprisal (`check_wt_independent.py`) |
 | `diagnostics/` | The diagnostics after the main runs: ja/zh diagnostic, sum check, divisor check (see [Diagnostics](#diagnostics)) |
 | `tools/build_notebooks.py` | Generates both notebooks and their diffs from the authors' notebook |
-| `author/` | The authors' code and published data, from [their repository](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT) (MIT license): `data/translog.json` and the feature tables in `reference/` (`attention-norm/` in their repository). Hashes in `author/DATA_SHA256SUMS` |
+| `author/` | The authors' code and published data, from [their repository](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT): `data/translog.json` and the feature tables in `reference/` (`attention-norm/` in their repository); their code is under the MIT license, the data are not (see [License](#license)). Hashes in `author/DATA_SHA256SUMS` |
 | `patches/` | Diffs against the original code |
 | `mogon/` | Slurm jobs for the cluster of the University of Mainz and the [runbook](mogon/RUNBOOK.md). Not needed to replicate: they record how the runs behind the report were made (parameters, inputs, hash checks) |
 | `tests/` | Tests |
@@ -163,7 +163,9 @@ The report's three diagnostics (ja/zh, sum check, divisor check; methods and res
 3. Commit and push:
 
    ```bash
-   git add -A
+   git status                      # check that no features, results or tables are listed
+   git add PATHS_YOU_CHANGED
+   git diff --cached --stat
    git commit -m "Describe the change"
    git push
    ```
@@ -182,4 +184,6 @@ Questions, corrections or problems with running the code: open an issue, or writ
 
 ## License
 
-MIT, see [LICENSE](LICENSE). The authors' code in `author/`, from which `src_debug/` and the notebooks are derived, keeps its own MIT license (`author/author_src/LICENSE`).
+The code is under the MIT license, see [LICENSE](LICENSE). The authors' code in `author/`, from which `src_debug/` and the notebooks are derived, keeps its own MIT license (`author/author_src/LICENSE`).
+
+The MIT license does not cover the data. `author/data/` and `author/reference/` are copied unchanged from the authors' repository and derive from the CRITT Translation Process Research Database (TPR-DB), which CRITT releases under a Creative Commons non-commercial license: its [main page](https://sites.google.com/site/centretranslationinnovation/tpr-db) names CC BY-NC 4.0, its [license page](https://sites.google.com/site/centretranslationinnovation/tpr-db/license) CC BY-NC-SA 4.0. Use the data on those terms, name the CRITT TPR-DB as their source, and cite Lim et al. (2024).
