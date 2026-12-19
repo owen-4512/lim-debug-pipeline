@@ -6,7 +6,7 @@
 
 These scripts record how the runs behind the report were made and checked on Mogon. Besides the variables below, they rely on inputs and runs that are not in this repository: the frozen inputs of the earlier runs (`$LIM_ROOT/first_batch_20261128_232542`) and the model check of the V08 run (`$LIM_ROOT/b3_v08_wnb2bu2g/code/workflow.py`, called by `extract.sbatch`; both set in `common.sh`), the Python packages of the `lim_final` run (`LIM_FINAL_DEPS`, `setup_env.sh`), and the finished runs in the table below. They do not run elsewhere as they are. For an independent replication, use the commands in the [README](../README.md).
 
-Two names appear in paths and scripts: **V11** are the debug features, **V10** the same features without E11.
+Two labels appear in paths and scripts: **V11** are the debug features, **V10** the control condition, the same features without E11.
 
 ## 0. Prerequisites on Mogon
 
@@ -59,7 +59,7 @@ bash mogon/submit.sh        # 24 CV jobs with 20 tasks each; PACKED_JOBS=12 make
 | `lim_gate` | ki-smallcpu | `checks/check_extraction.py` against the finished V11; `src_debug/make_paired_reference.py` | extract |
 | `lim_cv` | ki-smallcpu | DEBUG/paired and DEBUG/full, 480 tasks | gate |
 | `lim_summary` | ki-smallcpu | Once per configuration | cv |
-| `lim_compare` | ki-smallcpu | Comparison with AUTHOR/paired and V10; `checks/check_results.py` against the finished runs | summary |
+| `lim_compare` | ki-smallcpu | Comparison with AUTHOR/paired and the control (V10); `checks/check_results.py` against the finished runs | summary |
 
 `submit.sh` can be run repeatedly: finished steps and tasks are skipped, and jobs still in the queue are not submitted again. If it prints `NOT SUBMITTED` (`Resource temporarily unavailable`: the cluster is close to `MaxJobCount`), run it again later.
 
