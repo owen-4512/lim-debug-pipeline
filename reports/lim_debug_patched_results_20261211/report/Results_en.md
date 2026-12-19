@@ -1,6 +1,8 @@
-# 7 Results: V11 update (E11, pooled N3) and ja/zh diagnostic
+# 7 Results of the DEBUG pipeline, with diagnostics of patch E11
 
-This update continues the report of 2026-12-09 (`reports/lim_debug_patched_results_20261209`) and keeps its format and primary criterion. Two things changed in DEBUG. The features are now V11: zh/ja target words are encoded without an artificial word-start marker (E11). The language-pair screen is pooled over the ten folds (N3), so six pairs are analysed instead of four. The planned family therefore grows from 530 to 742 comparisons per sample. AUTHOR is unchanged: the authors' published features and notebook with execution patches only, 530 comparisons. Paired analyses keep the authors' row identities; full analyses add the recovered eligible rows. All 1,484 DEBUG comparisons were complete and eligible.
+This report compares the authors' analysis (AUTHOR) with the debugged pipeline (DEBUG). DEBUG uses the V11 features, in which zh/ja target words are encoded without an artificial word-start marker (E11). It screens language pairs over the ten folds pooled (N3), so six pairs are analysed separately instead of the paper's four, and each sample has 742 planned comparisons. AUTHOR uses the authors' published features and notebook with execution patches only, 530 comparisons. Paired analyses keep the authors' row identities; full analyses add the recovered eligible rows. All 1,484 DEBUG comparisons were complete and eligible.
+
+To show what E11 changes, several sections compare DEBUG with a control condition, labelled V10 in the tables: the same pipeline without E11. The control's main runs analyse only the paper's four language pairs separately (530 comparisons per sample).
 
 Our primary criterion is a positive held-out log-density gain with BH q < .05 across the 742 planned tests of each sample (19,999 source-sentence sign flips). AUTHOR keeps the notebook's row-level permutation test; its source-group test is reported alongside. Nothing was refitted locally.
 
@@ -8,7 +10,7 @@ Our primary criterion is a positive held-out log-density gain with BH q < .05 ac
 
 E10 and E11 change how features are defined; N1 and N3 change analysis rules. None of them repairs an execution error in the authors' code, except the fold split inside N3. The reasons are as follows.
 
-**E10: word surprisal with whitespace-trailing (WT) decoding.** The NLLB and mGPT tokenizers attach the space to the start of the next word (`▁`, `Ġ`). The authors compute a word's surprisal as the sum over its subwords. The probability that the word ends here, followed by a space, is then not charged to this word but to the first subword of the next one, and word probabilities can sum to more than one (Oh & Schuler, 2024, Theorem 1). In "I was a mat in", for example, the model expects "ron" after "mat", and part of the unlikeliness of "mat" lands on "in". In eye tracking, readers see parafoveally where the next word begins, so TrtS and TrtT should be compared with a surprisal that charges the word boundary to the current word. WT moves the probability of each word's leading space to the previous word (Oh & Schuler, 2024, Equation 5; Pimentel & Meister, 2024, propose the same correction); the model is not changed. With NLLB-600M, "mat" and "matron" get 14.49 and 14.83 bits as subword sums and 20.49 and 14.96 bits with WT, the same reversal as for GPT-2 in Figure 1 of Oh & Schuler. WT is used because it gives the correct word probability, not for a better fit: Oh & Schuler found poorer fits to naturalistic reading times with WT, Pimentel & Meister small but consistent gains. In the 2026-12-09 report, almost all of the change from V09 to V10 came from E10.
+**E10: word surprisal with whitespace-trailing (WT) decoding.** The NLLB and mGPT tokenizers attach the space to the start of the next word (`▁`, `Ġ`). The authors compute a word's surprisal as the sum over its subwords. The probability that the word ends here, followed by a space, is then not charged to this word but to the first subword of the next one, and word probabilities can sum to more than one (Oh & Schuler, 2024, Theorem 1). In "I was a mat in", for example, the model expects "ron" after "mat", and part of the unlikeliness of "mat" lands on "in". In eye tracking, readers see parafoveally where the next word begins, so TrtS and TrtT should be compared with a surprisal that charges the word boundary to the current word. WT moves the probability of each word's leading space to the previous word (Oh & Schuler, 2024, Equation 5; Pimentel & Meister, 2024, propose the same correction); the model is not changed. With NLLB-600M, "mat" and "matron" get 14.49 and 14.83 bits as subword sums and 20.49 and 14.96 bits with WT, the same reversal as for GPT-2 in Figure 1 of Oh & Schuler. WT is used because it gives the correct word probability, not for a better fit: Oh & Schuler found poorer fits to naturalistic reading times with WT, Pimentel & Meister small but consistent gains.
 
 **E11: no artificial word boundaries in zh/ja target text.** The authors call the NLLB tokenizer separately for each CRITT word, so every word gets a `▁`. Chinese and Japanese are written without spaces, so these boundaries are artificial. E11 keeps `▁` only at the start of the sentence, and adds no spaces to the mGPT input. Oh & Schuler (2024) also note that the whitespace problem may not carry over to languages written without spaces: zh/ja have no boundary to move, so their WT value equals the subword sum.
 
@@ -18,11 +20,11 @@ E10 and E11 change how features are defined; N1 and N3 change analysis rules. No
 
 ## 7.1 Surprisal and Attentional Features
 
-Source reading is still predicted most consistently by `x2cont`, at both levels and in both samples: Δllh = 0.009965, q = 0.00173 (word) and Δllh = 0.014671, q = 0.001 (segment) in paired; Δllh = 0.009415, q = 0.00124 and Δllh = 0.013427, q = 0.0007 in full. Monolingual surprisal still predicts source-word reading (Δllh = 0.003393, q = 0.0486 paired; Δllh = 0.003124, q = 0.0265 full); in paired this result is not robust to the zh-source repair (q = 0.0593 after it; see the sensitivity analysis). `tgtseq2x` no longer passes in full.
+Source reading is predicted most consistently by `x2cont`, at both levels and in both samples: Δllh = 0.009965, q = 0.00173 (word) and Δllh = 0.014671, q = 0.001 (segment) in paired; Δllh = 0.009415, q = 0.00124 and Δllh = 0.013427, q = 0.0007 in full. Monolingual surprisal also predicts source-word reading (Δllh = 0.003393, q = 0.0486 paired; Δllh = 0.003124, q = 0.0265 full); in paired this result is not robust to the zh-source repair (q = 0.0593 after it; see the sensitivity analysis). `tgtseq2x` passes in full only in the control.
 
-Target reading changed most. `y2cont` predicts word reading in both samples (Δllh = 0.001821, q = 0.0161 paired; Δllh = 0.001288, q = 0.0186 full). No single predictor passes at the segment level any more: `y2cont` no longer passes in paired, and MT surprisal, which passed in both samples with V10, no longer passes in either (Δllh = 0.000120, q = 0.552 paired; Δllh = 0.000967, q = 0.0757 full). Monolingual surprisal for target words narrowly misses the criterion in full (Δllh = 0.001508, q = 0.0511) and also does not pass in paired (Δllh = 0.001698, q = 0.0724).
+Target reading differs most from the control. `y2cont` predicts word reading in both samples (Δllh = 0.001821, q = 0.0161 paired; Δllh = 0.001288, q = 0.0186 full). No single predictor passes at the segment level. In the control, `y2cont` passed in paired and MT surprisal in both samples; in DEBUG neither does (MT surprisal: Δllh = 0.000120, q = 0.552 paired; Δllh = 0.000967, q = 0.0757 full). Monolingual surprisal for target words narrowly misses the criterion in full (Δllh = 0.001508, q = 0.0511) and also does not pass in paired (Δllh = 0.001698, q = 0.0724).
 
-Production duration is stable. MT surprisal has the largest single-predictor mean gain in all four settings: Δllh = 0.005286, q = 0.001 and Δllh = 0.009494, q = 0.001 in paired (word, segment); Δllh = 0.004931, q = 0.0007 and Δllh = 0.008794, q = 0.0007 in full. `y2cont` also passes in all four settings.
+Production duration gives the same picture as in the control. MT surprisal has the largest single-predictor mean gain in all four settings: Δllh = 0.005286, q = 0.001 and Δllh = 0.009494, q = 0.001 in paired (word, segment); Δllh = 0.004931, q = 0.0007 and Δllh = 0.008794, q = 0.0007 in full. `y2cont` also passes in all four settings.
 
 ### Single predictors passing the primary criterion (pooled, vs controls)
 
@@ -73,7 +75,7 @@ These counts include single and combined models and are not independent replicat
 
 ## 7.2 Attention is Supplementary to Surprisal
 
-`x2cont` adds to monolingual surprisal for source reading at both levels in both samples; in full the increments are Δllh = 0.006735, q = 0.00124 (word) and Δllh = 0.010985, q = 0.0007 (segment). For production duration, `y2cont` adds to MT surprisal at both levels in both samples, and `y_ent` at the segment level. For target reading, `y2cont` adds to MT surprisal for words in both samples, but no longer for segments in paired (Δllh = 0.000698, q = 0.136).
+`x2cont` adds to monolingual surprisal for source reading at both levels in both samples; in full the increments are Δllh = 0.006735, q = 0.00124 (word) and Δllh = 0.010985, q = 0.0007 (segment). For production duration, `y2cont` adds to MT surprisal at both levels in both samples, and `y_ent` at the segment level. For target reading, `y2cont` adds to MT surprisal for words in both samples, but not for segments in paired, unlike in the control (Δllh = 0.000698, q = 0.136).
 
 ### Features with a positive corrected increment beyond surprisal
 
@@ -88,13 +90,13 @@ These counts include single and combined models and are not independent replicat
 
 ## 7.3 Predictor Coefficients
 
-Figure 5 shows the direction of each association. In full, the `x2cont` coefficients were -1.9172 (word) and -2.1576 (segment): more context-directed encoder attention went with shorter source reading after the controls. MT-surprisal coefficients for production duration were positive (0.0472 and 0.0733). Decoder-context attention and decoder entropy had negative duration coefficients; decoder self-attention had positive ones. None of these directions changed from V10.
+Figure 5 shows the direction of each association. In full, the `x2cont` coefficients were -1.9172 (word) and -2.1576 (segment): more context-directed encoder attention went with shorter source reading after the controls. MT-surprisal coefficients for production duration were positive (0.0472 and 0.0733). Decoder-context attention and decoder entropy had negative duration coefficients; decoder self-attention had positive ones. All these directions are the same in the control.
 
 Coefficients are in the original predictor units, so their sizes cannot be compared across features. Figure 5 shows fold means with one between-fold SD. The training folds overlap heavily, so these whiskers are not population confidence intervals. A visible coefficient does not by itself establish out-of-sample predictive value.
 
-## What E11 and the pooled screen change (V10 → V11)
+## DEBUG against the control (V10 → V11)
 
-On the 530 comparisons shared with the previous report, significant counts fall from 108 to 98 in paired (10 lost, 0 gained) and from 132 to 121 in full (12 lost, 1 gained). With the two added language pairs, the totals are 124 and 148 of 742. Of the changed classifications, 4 (paired) and 1 (full) have exactly the same gain as before: only the BH ranking moved. 4 of the changed comparisons would still pass if BH were run over the original 530.
+On the 530 comparisons that DEBUG shares with the control, significant counts fall from 108 in the control to 98 in DEBUG in paired (10 lost, 0 gained) and from 132 to 121 in full (12 lost, 1 gained). With the two language pairs that only DEBUG analyses separately, the totals are 124 and 148 of 742. Of the changed classifications, 4 (paired) and 1 (full) have exactly the same gain in both: only the BH ranking moved. 4 of the changed comparisons would pass in DEBUG if BH were run over the 530 shared comparisons only.
 
 | sample | case | scope | model | reference | mean_delta_llh_v10 | mean_delta_llh_v11 | q_bh_v10 | q_bh_v11 | q_bh_v11_530_family | significant_v10 | significant_v11 |
 |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -122,7 +124,7 @@ On the 530 comparisons shared with the previous report, significant counts fall 
 | full | tgt_token_Dur | all | nllb_lim+y_ent | nllb_lim | 0.000771428 | 0.00060506 | 0.0319828 | 0.0777835 | 0.0701583 | True | False |
 | full | tgt_token_TrtT | en-zh | mgpt_lim | control | 0.00359023 | 0.00205837 | 0.0559664 | 0.0426255 | 0.0373304 | False | True |
 
-## New: why the pooled MT-surprisal effect on target reading weakened
+## ja/zh diagnostic: why the pooled MT-surprisal effect on target reading is weaker with E11
 
 E11 changed three things for zh/ja at once: the surprisal values, the attention features and the length control `tgt_seg_len`, which counts NLLB pieces. The diagnostic refitted the pooled target-side models under five conditions, with the same folds as the main runs:
 
@@ -222,7 +224,7 @@ Monolingual surprisal (`mgpt_lim`) behaves differently. In paired, its drop come
 
 The next section tests whether this matters.
 
-## New: does averaging per subword explain the drop? (sum check)
+## Sum check: does averaging per subword explain the drop?
 
 The check replaces both surprisal columns by the word's sum, in all languages, and refits the target-side models with the same folds (720 tasks; all fits converged). `v10sum` and `v11sum` use the sums of V10 and V11. `v11sum_v10len` uses the V11 sums with the V10 length control. The idea: if the divisor causes the drop from V10 to V11, the drop should disappear with sums.
 
@@ -314,7 +316,7 @@ One-sided source-sentence p, without multiplicity correction.
 
 **Consequence.** The main analysis keeps the authors' definition, the mean per subword; the sum is a sensitivity analysis. The drop from V10 to V11 comes from the new zh/ja surprisal values. This check cannot tell whether their numerator or their divisor matters more. The next section changes one of the two at a time.
 
-## New: numerator or divisor? (divisor check)
+## Divisor check: numerator or divisor?
 
 This check keeps the mean per subword and changes one part of it at a time, for zh/ja rows only. `num_only` divides the V11 sum by the V10 piece count. `div_only` divides the V10 sum by the V11 piece count. Together with V10 and `v10len` (V11 sum, V11 piece count) they form a 2 × 2 design. The length control and all other columns are those of V10 in all four conditions. The folds are those of the main runs (160 new tasks; all fits converged).
 
@@ -395,7 +397,7 @@ q values are BH-adjusted over the 56 contrasts of each sample.
 
 ## Sensitivity analysis: the artificial word-start marker in zh source sentences
 
-E11 repairs the target side only. The Chinese source sentences of zh-pt (MS13) are still encoded word by word as in the authors' code, so every word gets an artificial `▁` in the NLLB input and an artificial space in the mGPT input. This test applies the same repair to the zh source sentences. Only these sessions were re-extracted; all other features are unchanged. The 106 pooled comparisons of each sample were refitted. zh-pt is not analysed as a language pair, so the 636 per-pair results are unchanged and only their BH q values move. The baseline is the acceptance run of the fused pipeline; its 742 results per sample equal those of this report (checked).
+E11 repairs the target side only. The Chinese source sentences of zh-pt (MS13) are still encoded word by word as in the authors' code, so every word gets an artificial `▁` in the NLLB input and an artificial space in the mGPT input. This test applies the same repair to the zh source sentences. Only these sessions were re-extracted; all other features are unchanged. The 106 pooled comparisons of each sample were refitted. zh-pt is not analysed as a language pair, so the 636 per-pair results are unchanged and only their BH q values move. The baseline is the acceptance run of the pipeline; its 742 results per sample equal those of this report (checked).
 
 The repair affects 21 sessions: 1,366 token-segment, 1,534 segment-token and 97 sentence-sentence rows (1.3%, 1.5% and 1.8%).
 
@@ -458,7 +460,7 @@ On 39,537 common source-word rows, the monolingual-surprisal gain falls from 0.0
 
 ## 8.1 Surprisal and the Fidelity–Fluency Interpretation
 
-On the target units scored for production duration, the repaired LM and MT surprisal are positively associated: Pearson r = 0.2144 (word) and 0.1845 (segment) in paired, 0.1945 and 0.1596 in full. E11 changes this very little (V10: 0.2217, 0.1919, 0.2053, 0.1701). AUTHOR has near-zero coefficients. This subset therefore does not show the negative association that the paper uses to argue for a fidelity–fluency trade-off. It is not assumed to be the paper's correlation sample, and no independent-row p values are given.
+On the target units scored for production duration, the repaired LM and MT surprisal are positively associated: Pearson r = 0.2144 (word) and 0.1845 (segment) in paired, 0.1945 and 0.1596 in full. E11 changes this very little (control: 0.2217, 0.1919, 0.2053, 0.1701). AUTHOR has near-zero coefficients. This subset therefore does not show the negative association that the paper uses to argue for a fidelity–fluency trade-off. It is not assumed to be the paper's correlation sample, and no independent-row p values are given.
 
 | pipeline | sample | level | n_units | pearson_r | spearman_rho |
 |---|---|---|---|---|---|
@@ -471,7 +473,7 @@ On the target units scored for production duration, the repaired LM and MT surpr
 
 ## 8.2 Translatability by Parts of Speech
 
-Figure 6 uses source POS labels from the frozen CRITT ST tables, checked against their hashes, and the seven major multilingual studies, as in the notebook. Joins require an exact, unambiguous match; unresolved rows are exported. The DEBUG panels show V11 features. Paired rows were selected by their V10 identities, because E11 changes one identity column of zh/ja rows.
+Figure 6 uses source POS labels from the frozen CRITT ST tables, checked against their hashes, and the seven major multilingual studies, as in the notebook. Joins require an exact, unambiguous match; unresolved rows are exported. The DEBUG panels show V11 features. Paired rows were selected by their identities in the control, because E11 changes one identity column of zh/ja rows.
 
 | pipeline | sample | outcome | rows | mapped | missing | coverage_pct |
 |---|---|---|---|---|---|---|
@@ -503,13 +505,13 @@ Open-class words had longer mean reading and allocated production times than fun
 
 The BH family of each pipeline/sample is the declared primary analysis (AUTHOR 530, DEBUG 742). Within it, Holm retains 37 (paired) and 53 (full) DEBUG comparisons. With 19,999 draws, the smallest possible DEBUG p is 0.00005. This is above the first Holm threshold over all 2,014 tests, so joint Holm cannot reject at this resolution. The AUTHOR test (1,000 draws, 530 tests) has the same limit.
 
-The V11 runs support MT surprisal as a predictor of production duration. They also support a selective additional role of encoder context attention (source reading), decoder context attention (target words, production duration) and decoder entropy (segment duration). Monolingual surprisal passes only for source-word reading, and in paired this result is not robust to the zh-source repair. For target reading, the pooled MT-surprisal effect of the previous report does not survive the zh/ja encoding repair. The effect persists within en-hi and en-da, and it depends on averaging surprisal per subword. EOS-directed attention and a negative fidelity–fluency relation remain unsupported.
+The V11 runs support MT surprisal as a predictor of production duration. They also support a selective additional role of encoder context attention (source reading), decoder context attention (target words, production duration) and decoder entropy (segment duration). Monolingual surprisal passes only for source-word reading, and in paired this result is not robust to the zh-source repair. For target reading, the pooled MT-surprisal effect found in the control does not survive the zh/ja encoding repair (E11). The effect persists within en-hi and en-da, and it depends on averaging surprisal per subword. EOS-directed attention and a negative fidelity–fluency relation remain unsupported.
 
 Source-group inference is conditional on the fitted predictions and does not include parameter uncertainty or crossed translator dependence.
 
 ## Provenance
 
-V11 features and Translog were checked against the hashes recorded by the Mogon runs before any table was built. All per-row results come from the returned task files of the main runs (742 comparisons per sample). The ja/zh diagnostic (jobs 937911, 937912), the sum check (jobs 939520, 939521) and the divisor check (jobs 942588, 942589) were summarised on Mogon. The common-row comparison with AUTHOR was recomputed locally and agrees with the Mogon version. The EOS sensitivity path (DEBUG-EOS) was not rerun: in the 2026-12-09 report it changed no classification. The cross-checks against lim_final are in that report. The zh-source sensitivity analysis (jobs 971597–971601) was run on Mogon; its returned comparison tables were checked here against the results of this report.
+V11 features and Translog were checked against the hashes recorded by the Mogon runs before any table was built. All per-row results come from the returned task files of the main runs (742 comparisons per sample). The ja/zh diagnostic (jobs 937911, 937912), the sum check (jobs 939520, 939521) and the divisor check (jobs 942588, 942589) were summarised on Mogon. The common-row comparison with AUTHOR was recomputed locally and agrees with the Mogon version. The EOS sensitivity path (DEBUG-EOS) was run on the control features only, where it changed no classification. The cross-check against lim_final is not part of this report. The zh-source sensitivity analysis (jobs 971597–971601) was run on Mogon; its returned comparison tables were checked here against the results of this report.
 
 References:
 
