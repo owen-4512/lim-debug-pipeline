@@ -11,5 +11,5 @@ Each test is a script run with `python tests/NAME.py`; the docstring at the top 
 | `test_e11.py` | No artificial word starts in Chinese and Japanese targets (E11); other languages unchanged | NLLB tokenizer, Translog |
 | `test_notebook_prep.py` | Source ids, folds and sample sizes of the debug notebook (N2, N3) | a finished run, features, reference, Translog |
 | `test_notebook_scoring.py` | Held-out scores of the notebook (N1, N4, N5) against an independent implementation | a finished run |
-| `test_row_identity.py` | `checks/compare_runs.py` matches results with the right rows | features, reference, Translog |
+| `test_row_identity.py` | `checks/compare_runs.py` matches results with the right rows; the paired sample of the debug notebook holds every row of its reference | features, `author/reference`, the paired reference made by `src_debug/make_paired_reference.py`, Translog |
 | `test_compare_smoke.py` | `checks/compare_runs.py` on a few finished tasks | a finished run, features, Translog |
