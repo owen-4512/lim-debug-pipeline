@@ -8,7 +8,7 @@ Every table the report cites, as TSV. The file names say which part of the repor
 |---|---|
 | `Figure*`, `Figures*`, `primary_*` | Points and coefficients of the figures; primary results |
 | `harmonized_comparisons_*`, `significant_by_scope` | All comparisons, in the same form for every version |
-| `V10_*` | What E11 changed (V10 → V11) |
+| `V10_*` | DEBUG against the control condition without E11 (V10 → V11) |
 | `surprisal_*` | Effect of E11 on surprisal; mGPT against NLLB surprisal |
 | `ja_check_*` | ja/zh diagnostic |
 | `sum_check_*` | Sum check |

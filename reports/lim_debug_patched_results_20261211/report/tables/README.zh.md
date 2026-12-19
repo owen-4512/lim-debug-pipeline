@@ -8,7 +8,7 @@
 |---|---|
 | `Figure*`, `Figures*`, `primary_*` | 图中的点和系数；主要结果 |
 | `harmonized_comparisons_*`, `significant_by_scope` | 所有比较，各版本格式统一 |
-| `V10_*` | E11 改变了什么（V10 → V11） |
+| `V10_*` | DEBUG 与不含 E11 的对照条件的比较（V10 → V11） |
 | `surprisal_*` | E11 对 surprisal 的影响；mGPT 与 NLLB surprisal 对比 |
 | `ja_check_*` | ja/zh 诊断 |
 | `sum_check_*` | sum check |
