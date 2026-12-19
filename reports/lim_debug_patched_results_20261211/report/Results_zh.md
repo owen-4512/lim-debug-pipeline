@@ -4,6 +4,18 @@
 
 主分析标准：每个样本的 742 个预设比较做 BH 校正，取留出增益为正且 q < .05 者（源句分组符号检验，19,999 次）。AUTHOR 保留 notebook 的行级置换检验，另报告源句分组检验。本地没有重新拟合。
 
+## E10、E11、N1、N3 的理由
+
+E10 和 E11 改的是特征的定义，N1 和 N3 改的是分析规则。除 N3 中的分折以外，它们都不是修正作者代码的执行错误。理由如下。
+
+**E10：词 surprisal 按 whitespace-trailing（WT）计算。** NLLB 和 mGPT 的分词器把空格并入下一个词的开头（`▁`、`Ġ`）。作者把一个词的 surprisal 算成其各子词 surprisal 之和。这样，“词在此结束、后面接空格”的概率没有算在这个词上，而是算在下一个词的第一个子词上；所有词的概率之和也可以超过 1（Oh & Schuler, 2024，定理 1）。例如在 “I was a mat in” 中，模型预期 “mat” 后面接 “ron”，“mat” 的意外程度有一部分落在了 “in” 上。眼动阅读中，读者通过副中央凹视觉看到下一个词从哪里开始，所以 TrtS、TrtT 应当与把词界算在当前词上的 surprisal 对应。WT 把每个词词首空格的概率移给前一个词（Oh & Schuler, 2024，公式 5；Pimentel & Meister, 2024 提出了同样的修正），模型本身不变。用 NLLB-600M 核对，“mat” 与 “matron” 按子词求和为 14.49 与 14.83 bits，WT 后为 20.49 与 14.96 bits，与 Oh & Schuler 图 1 中 GPT-2 的结果同样反转。采用 WT 是因为它给出正确的词概率，不是因为拟合更好：Oh & Schuler 发现 WT 对自然阅读时间的拟合更差，Pimentel & Meister 发现小幅但一致的改善。在 2026-12-09 报告中，V09 → V10 的变化几乎全部来自 E10。
+
+**E11：zh/ja 目标文本不加人工词界。** 作者对每个 CRITT 词单独调用 NLLB 分词器，所以每个词前都有 `▁`。中文和日文书写不用空格，这些词界是人工加上的。E11 只在句首保留 `▁`，mGPT 输入也不再加空格。Oh & Schuler (2024) 也指出，词首空格的问题未必适用于不用空格书写的语言：zh/ja 中没有可移动的词界，所以 WT 值等于子词求和。
+
+**N1：`y_ent` 缺失时不填 0。** 只有目标单位是句首第一个词、且只有一个子词时，`y_ent` 才缺失（V11 segment-token 特征 2,984 个缺失行中的 2,983 个；token-segment 特征的 2,217 个全部如此）。这时 decoder 只能注意一个位置，熵和用于归一化的均匀分布熵都是 0，比值没有定义；作者注释说首个 token 的熵总是 0，指的是归一化之前的熵。填 0 等于给这些行“注意力完全集中”的极端值，而其他行没有一个是 0，所以这个值只标记了句首位置。DEBUG 保留缺失，并让每个参照模型与其特征模型在同一批行上拟合和评分；否则留出增益里会混入两个样本的差异。
+
+**N3：语言对按合并十折筛选。** 作者每折取 ⌊n/10⌋ 个源句，余下的源句不进入任何测试折（作者 281 个句子编号中的 1 个；修正后 269 个源句组中的 9 个）。这是代码错误，DEBUG 用 `np.array_split` 修正。作者的筛选要求每一折都有 100 个以上测试行。这条规则本身不是错误，但在修正后的分折下，它的结果取决于随机分折，而不是一个语言对有多少数据：en-de 有一折只有 82 个测试行，paired 的 en-da 有一折只有 10 个，两者都会被排除。源句分组检验本来就合并十折，所以 DEBUG 按十折合计筛选（测试行合计 > 10 × 100，且每折训练行 > 500）。这是改了规则：单独分析的语言对是六个，不是论文的四个；按语言对的结果只有这四个能与论文直接比较。
+
 ## 7.1 Surprisal 与 attention 的单独预测能力
 
 源文阅读最稳定的预测特征仍是 `x2cont`，两种样本、两个粒度都通过：paired 词、片段为 Δllh = 0.009965, q = 0.00173、Δllh = 0.014671, q = 0.001；full 为 Δllh = 0.009415, q = 0.00124、Δllh = 0.013427, q = 0.0007。单语 surprisal 仍能预测源词阅读（paired Δllh = 0.003393, q = 0.0486；full Δllh = 0.003124, q = 0.0265），但 paired 中这一结果对中文源句的修正不稳健（修正后 q = 0.0593，见敏感性分析）。full 中 `tgtseq2x` 不再通过。
@@ -499,4 +511,10 @@ V11 结果支持 NMT surprisal 对产出时长的预测，也支持几项选择�
 
 生成表格前，V11 特征和 Translog 都按 Mogon run 记录的哈希核对过。主运行的逐行结果全部来自取回的任务文件（每个样本 742 项比较）。ja/zh 诊断（作业 937911、937912）、总和检验（作业 939520、939521）和除数检验（作业 942588、942589）在 Mogon 上汇总。与 AUTHOR 的同行比较在本地重新计算，与 Mogon 的版本一致。EOS 敏感性分析（DEBUG-EOS）没有重跑：在 2026-12-09 报告中，它没有改变任何分类。与 lim_final 的交叉核对也见该报告。中文源句敏感性分析（作业 971597–971601）在 Mogon 上运行；取回的比较表已在本地与本报告的结果逐项核对。
 
-Reference: Lim, Z. W., Vylomova, E., Kemp, C., & Cohn, T. (2024). Predicting Human Translation Difficulty with Neural Machine Translation. Transactions of the Association for Computational Linguistics, 12, 1479–1496. https://aclanthology.org/2024.tacl-1.81/
+References:
+
+Lim, Z. W., Vylomova, E., Kemp, C., & Cohn, T. (2024). Predicting Human Translation Difficulty with Neural Machine Translation. Transactions of the Association for Computational Linguistics, 12, 1479–1496. https://aclanthology.org/2024.tacl-1.81/
+
+Oh, B.-D., & Schuler, W. (2024). Leading Whitespaces of Language Models' Subword Vocabulary Pose a Confound for Calculating Word Probabilities. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing (pp. 3464–3472). https://aclanthology.org/2024.emnlp-main.202/
+
+Pimentel, T., & Meister, C. (2024). How to Compute the Probability of a Word. In Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing (pp. 18358–18375). https://aclanthology.org/2024.emnlp-main.1020/
