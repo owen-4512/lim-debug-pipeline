@@ -139,7 +139,7 @@ pip install numpy==2.3.5 pandas==2.3.3 scipy==1.18.0 statsmodels==0.14.6 scikit-
 | `checks/` | 验收：特征和结果与报告所用的对比（`check_extraction.py`、`check_results.py`）；各次运行之间的对比（`compare_runs.py`）；词 surprisal 的独立核对（`check_wt_independent.py`） |
 | `diagnostics/` | 主运行之后的诊断：ja/zh 诊断、总和检验、除数检验（见[诊断](#诊断)） |
 | `tools/build_notebooks.py` | 从作者的 notebook 生成两个 notebook 及其差异文件 |
-| `author/` | 作者的代码和公开数据，来自[作者的仓库](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT)：`data/translog.json` 和 `reference/` 中的特征表（在作者仓库中为 `attention-norm/`）；代码采用 MIT 许可，数据不在其内（见[许可](#许可)）。哈希见 `author/DATA_SHA256SUMS` |
+| `author/` | 作者的代码和公开数据，来自[作者的仓库](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT)：`data/translog.json` 和 `reference/` 中的特征表（在作者仓库中为 `attention-norm/`）；代码采用 MIT 许可，数据采用 CC BY-NC-SA 4.0（见[许可](#许可)）。哈希见 `author/DATA_SHA256SUMS` |
 | `patches/` | 相对原代码的差异 |
 | `mogon/` | 美因茨大学集群的 Slurm 作业和[运行手册](mogon/RUNBOOK.zh.md)。复现时不需要：它们记录报告所用的运行是怎样做出来的（参数、输入、哈希核对） |
 | `tests/` | 测试 |
@@ -186,4 +186,4 @@ README、PATCHES 和运行手册都有中英文两版（`X.md` 为英文，`X.zh
 
 代码采用 MIT 许可，见 [LICENSE](LICENSE)。`author/` 中作者的原代码（`src_debug/` 和两个 notebook 由它改出）保留其自己的 MIT 许可证（`author/author_src/LICENSE`）。
 
-MIT 许可不涵盖数据。`author/data/` 和 `author/reference/` 原样复制自作者的仓库，源自 CRITT 翻译过程研究数据库（TPR-DB）。CRITT 以知识共享非商业许可发布 TPR-DB：其[主页](https://sites.google.com/site/centretranslationinnovation/tpr-db)写的是 CC BY-NC 4.0，[许可页](https://sites.google.com/site/centretranslationinnovation/tpr-db/license)写的是 CC BY-NC-SA 4.0。请按这些条件使用数据，注明数据来源为 CRITT TPR-DB，并引用 Lim et al. (2024)。
+数据不采用 MIT 许可。`author/data/`、`author/reference/` 以及 `reports/` 中的结果报告采用 CC BY-NC-SA 4.0（非商业、相同方式共享），即 CRITT 发布其翻译过程研究数据库（TPR-DB）所用的条件，这些数据都源自 TPR-DB。见 [DATA_LICENSE.zh.md](DATA_LICENSE.zh.md)。
