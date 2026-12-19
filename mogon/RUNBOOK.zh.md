@@ -4,6 +4,8 @@
 
 `mogon/submit.sh` 运行整条 debug 流水线：提取全部会话，DEBUG/paired 和 DEBUG/full 的交叉验证、汇总，最后与报告所用的运行核对验收。运行结果不在本仓库中。诊断见第 4 节。
 
+这些脚本记录了报告所用的运行在 Mogon 上是怎样做出和核对的。除了下面的变量，它们还依赖不在本仓库中的输入和运行：早先运行的冻结输入（`$LIM_ROOT/first_batch_20261128_232542`）和 V08 运行的模型核对（`$LIM_ROOT/b3_v08_wnb2bu2g/code/workflow.py`，由 `extract.sbatch` 调用；两者都在 `common.sh` 中设定）、`lim_final` 运行的 Python 包（`LIM_FINAL_DEPS`，见 `setup_env.sh`），以及下表中已完成的运行。它们不能原样在别处运行。独立复现请用 [README](../README.zh.md) 中的命令。
+
 路径和脚本中有两个名称：**V11** 是 debug 特征，**V10** 是不含 E11 的同一套特征。
 
 ## 0. Mogon 上的前提
