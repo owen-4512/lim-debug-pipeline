@@ -1,7 +1,10 @@
 """compare_runs.py maps test_index to rows of the grain TSV by position and recomputes the
-canonical source id from translog. Check both against the notebooks' own data frames.
-Usage: python tests/test_row_identity.py FEATURES REFERENCE TRANSLOG
-  (buggy notebook on REFERENCE; debug notebook on FEATURES, paired sample)
+canonical source id from translog. Check both against the notebooks' own data frames, and check
+that the debug notebook's paired sample holds every row of its reference.
+Usage: python tests/test_row_identity.py FEATURES AUTHOR_REFERENCE DEBUG_REFERENCE TRANSLOG
+  buggy notebook on AUTHOR_REFERENCE (author/reference); debug notebook on FEATURES, paired sample,
+  with DEBUG_REFERENCE = the output of src_debug/make_paired_reference.py for FEATURES (E11 changes
+  tgt_token_ids, so author/reference would silently leave the zh/ja rows out of the sample)
 """
 import json
 import os
@@ -58,13 +61,21 @@ def check(variant, features, reference, translog, cells):
             assert cbad == 0, line
         print(line)
         assert bad == 0 and len(cols) >= 6, line
+        assert frame.index.is_unique, line
+        if variant == 'debug' and level == 'token':
+            # coverage: at the word level every row of the reference is one row of the sample
+            with open(Path(reference) / f'nllb-features-{grain}.tsv', encoding='utf-8') as f:
+                expected = sum(1 for row in f if row.strip()) - 1
+            assert len(frame) == expected, f'{line}; reference has {expected} rows'
 
 
-def main(features, reference, translog):
-    check('buggy', reference, reference, translog, (0, 7))
-    check('debug', features, reference, translog, (0, 7, 11))
-    print('PASS test_index is the grain-TSV row position; canonical ids agree')
+def main(features, author_reference, debug_reference, translog):
+    check('buggy', author_reference, author_reference, translog, (0, 7))
+    check('debug', features, debug_reference, translog, (0, 7, 11))
+    print('PASS test_index is the grain-TSV row position; canonical ids agree; the paired sample is complete')
 
 
 if __name__ == '__main__':
-    main(*sys.argv[1:4])
+    if len(sys.argv) != 5:
+        sys.exit(__doc__)
+    main(*sys.argv[1:5])
