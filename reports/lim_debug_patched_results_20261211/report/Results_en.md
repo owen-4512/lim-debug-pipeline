@@ -431,7 +431,7 @@ The repair removes about 26% of the source subwords. `mgpt_lim` and `nllb_lim` a
 
 **In short: the effect is small, and the primary analysis stays as it is.** No pooled gain moved by more than 0.155 (paired) or 0.114 (full) half-widths of its original 95% interval; the medians are 0.016 and 0.015. The 5 comparisons that change classification have q between 0.0388 and 0.0593 before and after; for 2 of them only the BH ranking moved. The largest changes concern `eos_xatt` for target reading, which stays far from significance (q ≥ 0.24).
 
-**One conclusion is affected: monolingual surprisal for source-word reading.** It still passes in full (Δllh 0.003124 → 0.002908, q 0.0265 → 0.031). In paired it no longer passes (Δllh 0.003393 → 0.003070, q 0.0486 → 0.0593). In paired this result lies at the threshold and is not robust to the repair. No other single predictor changes classification.
+**One conclusion is affected: monolingual surprisal for source-word reading.** It still passes in full (Δllh 0.003124 → 0.002908, q 0.0265 → 0.031). In paired it no longer passes (Δllh 0.003393 → 0.003070, q 0.0486 → 0.0593). In paired this result lies at the threshold and is not robust to the repair. No other pooled single predictor changes classification. The 2 per-pair comparisons in the table keep their gain and p value; they cross the threshold only because their BH q moved, as the pooled and per-pair comparisons of a sample form one BH family.
 
 **Why the effect is small.** The affected rows are 1.3–1.8% of each grain and enter only the pooled analyses. For these rows themselves the change is not small (mean `eos_xatt` 36.5 → 28.1). Any analysis of the zh source sentences or of zh-pt on its own needs the repair first.
 
