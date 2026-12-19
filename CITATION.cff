@@ -15,6 +15,7 @@ authors:
     email: ychen06@uni-mainz.de
     affiliation: Johannes Gutenberg University Mainz
 repository-code: "https://github.com/owen-4512/lim-debug-pipeline"
+# MIT covers the code; the data and the results report are under CC BY-NC-SA 4.0, see DATA_LICENSE.md
 license: MIT
 keywords:
   - replication
