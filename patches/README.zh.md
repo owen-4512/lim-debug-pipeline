@@ -7,7 +7,7 @@
 | 文件 | 内容 |
 |---|---|
 | `extraction_author_to_debug.diff` | 特征提取：作者代码 → `src_debug/`（E1–E11） |
-| `extraction_v10_to_v11_E11.diff` | 单独的补丁 E11（V10 → V11） |
+| `extraction_v10_to_v11_E11.diff` | 单独的补丁 E11：从对照条件（V10）到本流水线（V11） |
 | `notebook_debug.diff` | 分析 notebook：作者的 → debug（N0–N11） |
 | `notebook_buggy.diff` | 分析 notebook：作者的 → 对照版本（只改到能运行） |
 
