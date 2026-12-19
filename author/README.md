@@ -2,7 +2,7 @@
 
 <p align="right"><kbd><b>English</b></kbd> <a href="README.zh.md"><kbd>中文</kbd></a></p>
 
-The authors' code and published data, from [their repository](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT). Their code is under the MIT license (`author_src/LICENSE`). The data derive from the CRITT TPR-DB and are not covered by it, see [License](../README.md#license). The data are byte-identical to theirs; `DATA_SHA256SUMS` holds the hashes.
+The authors' code and published data, from [their repository](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT). Their code is under the MIT license (`author_src/LICENSE`). The data derive from the CRITT TPR-DB and are licensed under CC BY-NC-SA 4.0, see [DATA_LICENSE.md](../DATA_LICENSE.md). The data are byte-identical to theirs; `DATA_SHA256SUMS` holds the hashes.
 
 | Path | Content |
 |---|---|

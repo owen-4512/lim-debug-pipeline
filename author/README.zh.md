@@ -2,7 +2,7 @@
 
 <p align="right"><a href="README.md"><kbd>English</kbd></a> <kbd><b>中文</b></kbd></p>
 
-作者的代码和公开数据，来自[作者的仓库](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT)。作者的代码采用 MIT 许可（`author_src/LICENSE`）。数据源自 CRITT TPR-DB，不在该许可之内，见[许可](../README.zh.md#许可)。数据与作者的逐字节相同；哈希见 `DATA_SHA256SUMS`。
+作者的代码和公开数据，来自[作者的仓库](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT)。作者的代码采用 MIT 许可（`author_src/LICENSE`）。数据源自 CRITT TPR-DB，采用 CC BY-NC-SA 4.0，见 [DATA_LICENSE.zh.md](../DATA_LICENSE.zh.md)。数据与作者的逐字节相同；哈希见 `DATA_SHA256SUMS`。
 
 | 路径 | 内容 |
 |---|---|
