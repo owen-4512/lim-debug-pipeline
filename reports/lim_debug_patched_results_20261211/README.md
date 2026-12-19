@@ -33,7 +33,7 @@ AUTHOR uses the authors' features (run in `lim_debug_patched_20261207`); DEBUG u
 
 - Files with rows of single CRITT sessions: the row-level inputs (`inputs/`), `POS_unmatched_*.tsv` and `POS_table_read_audit.tsv`.
 - The scripts that build the report. They need the full runs, which are not in this repository either.
-- The earlier report of 2026-12-09 (V10), which the report refers to.
+- The runs of the control condition without E11 (V10), whose results the report uses.
 
 ## License
 
