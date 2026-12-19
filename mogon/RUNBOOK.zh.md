@@ -6,7 +6,7 @@
 
 这些脚本记录了报告所用的运行在 Mogon 上是怎样做出和核对的。除了下面的变量，它们还依赖不在本仓库中的输入和运行：早先运行的冻结输入（`$LIM_ROOT/first_batch_20261128_232542`）和 V08 运行的模型核对（`$LIM_ROOT/b3_v08_wnb2bu2g/code/workflow.py`，由 `extract.sbatch` 调用；两者都在 `common.sh` 中设定）、`lim_final` 运行的 Python 包（`LIM_FINAL_DEPS`，见 `setup_env.sh`），以及下表中已完成的运行。它们不能原样在别处运行。独立复现请用 [README](../README.zh.md) 中的命令。
 
-路径和脚本中有两个名称：**V11** 是 debug 特征，**V10** 是不含 E11 的同一套特征。
+路径和脚本中有两个标签：**V11** 是 debug 特征，**V10** 是对照条件，即不含 E11 的同一套特征。
 
 ## 0. Mogon 上的前提
 
@@ -59,7 +59,7 @@ bash mogon/submit.sh        # 24 个 CV 作业，每个 20 个任务；PACKED_JO
 | `lim_gate` | ki-smallcpu | `checks/check_extraction.py`：与已完成的 V11 核对；`src_debug/make_paired_reference.py` | extract |
 | `lim_cv` | ki-smallcpu | DEBUG/paired、DEBUG/full，480 个任务 | gate |
 | `lim_summary` | ki-smallcpu | 每个配置一次 | cv |
-| `lim_compare` | ki-smallcpu | 与 AUTHOR/paired 和 V10 对比；`checks/check_results.py`：与已完成的运行核对 | summary |
+| `lim_compare` | ki-smallcpu | 与 AUTHOR/paired 和对照条件（V10）对比；`checks/check_results.py`：与已完成的运行核对 | summary |
 
 `submit.sh` 可以重复执行：已完成的步骤和任务会跳过，仍在队列里的作业不会重复提交。如果显示 `NOT SUBMITTED`（`Resource temporarily unavailable`：集群作业总数接近 `MaxJobCount`），稍后再运行一次。
 
