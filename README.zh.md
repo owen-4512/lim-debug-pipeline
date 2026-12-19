@@ -69,9 +69,9 @@ pip install numpy==2.3.5 pandas==2.3.3 scipy==1.18.0 statsmodels==0.14.6 scikit-
 
 ## 诊断
 
-报告中的三项诊断（ja/zh 诊断、总和检验、除数检验；方法和结果见[报告](reports/lim_debug_patched_results_20261211/report/Results_zh.md)）把上面的主运行（`runs/DEBUG_full`、`runs/DEBUG_paired`）与不含 E11 的同一流水线（V10）作比较。它们只重新拟合目标端的情形，并且一律用 `--sample paired`：样本是 paired 还是 full，由 `--reference` 中的行清单决定。
+报告中的三项诊断（ja/zh 诊断、总和检验、除数检验；方法和结果见[报告](reports/lim_debug_patched_results_20261211/report/Results_zh.md)）把上面的主运行（`runs/DEBUG_full`、`runs/DEBUG_paired`）与一个对照条件作比较：不含补丁 E11 的同一流水线。在命令、脚本和表格中，对照条件标为 `V10`，本流水线标为 `V11`。它们只重新拟合目标端的情形，并且一律用 `--sample paired`：样本是 paired 还是 full，由 `--reference` 中的行清单决定。
 
-1. V10：不含 E11 的代码、它的特征（用这份代码做第 1 步）和它的两次主运行。它的 paired 样本直接与公开的 TSV 匹配：
+1. 对照条件（`V10`）：不含 E11 的代码、它的特征（用这份代码做第 1 步）和它的两次主运行。它的 paired 样本直接与公开的 TSV 匹配：
 
    ```bash
    mkdir -p v10 && cp -r src_debug v10/ && (cd v10 && patch -R -p1 < ../patches/extraction_v10_to_v11_E11.diff)
@@ -82,7 +82,7 @@ pip install numpy==2.3.5 pandas==2.3.3 scipy==1.18.0 statsmodels==0.14.6 scikit-
    done
    ```
 
-   报告所用的 V10 运行是用上一个包（2026-12-07）的 notebook 做的。它与 `src_debug/result-analysis_debug.ipynb` 的区别只在选择语言对的规则（N3）；合并模型相同。
+   报告中对照条件的两次主运行所用的 notebook 与 `src_debug/result-analysis_debug.ipynb` 只在选择语言对的规则（N3）上不同；合并模型相同。
 
 2. 共用设置和重新拟合的循环（`refit 目录 "条件" "任务"`）：
 
@@ -136,7 +136,7 @@ pip install numpy==2.3.5 pandas==2.3.3 scipy==1.18.0 statsmodels==0.14.6 scikit-
 |---|---|
 | `src_debug/` | 流水线：提取代码（`nmt_attention.py` 和作者的其他模块）、分析 notebook `result-analysis_debug.ipynb`、`run_notebook.py`（逐个任务运行 notebook）和 `make_paired_reference.py`（paired 样本的行清单） |
 | `notebooks/result-analysis.buggy.ipynb` | 对比版（AUTHOR）：作者的分析，只加执行补丁（见上面第 3 步） |
-| `checks/` | 验收：特征和结果与报告所用的对比（`check_extraction.py`、`check_results.py`）；各次运行之间的对比（`compare_runs.py`）；词 surprisal 的独立核对（`check_wt_independent.py`） |
+| `checks/` | 验收：特征和结果与报告所用的对比（`check_extraction.py`、`check_results.py`）；各次运行之间的对比（`compare_runs.py`） |
 | `diagnostics/` | 主运行之后的诊断：ja/zh 诊断、总和检验、除数检验（见[诊断](#诊断)） |
 | `tools/build_notebooks.py` | 从作者的 notebook 生成两个 notebook 及其差异文件 |
 | `author/` | 作者的代码和公开数据，来自[作者的仓库](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT)：`data/translog.json` 和 `reference/` 中的特征表（在作者仓库中为 `attention-norm/`）；代码采用 MIT 许可，数据采用 CC BY-NC-SA 4.0（见[许可](#许可)）。哈希见 `author/DATA_SHA256SUMS` |
