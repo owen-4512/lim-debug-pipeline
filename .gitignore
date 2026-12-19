@@ -27,3 +27,11 @@ __pycache__/
 POS_unmatched_*.tsv
 POS_table_read_audit.tsv
 /reports/*/inputs/
+
+# Diagnostics: the V10 code copy and its features (README, Diagnostics)
+/v10/
+/attention-norm_v10/
+
+# Local environments
+.env
+.venv/
