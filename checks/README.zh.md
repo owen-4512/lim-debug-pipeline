@@ -9,4 +9,3 @@
 | `check_extraction.py` | 提取出的特征与报告所依据的特征对比：行相同，数值相同 |
 | `check_results.py` | 已完成的运行与参照运行逐项比较对比 |
 | `compare_runs.py` | 用同一套统计规则比较各次运行（作者版本与 debug 版本） |
-| `check_wt_independent.py` | 词 surprisal 与独立计算的结果对比 |

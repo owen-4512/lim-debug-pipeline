@@ -9,4 +9,3 @@ Checks that a new run reproduces the features and results behind the report, and
 | `check_extraction.py` | Extracted features against those behind the report: same rows, same values |
 | `check_results.py` | A finished run against a reference run, comparison by comparison |
 | `compare_runs.py` | Compares runs (authors' version against debug) with one set of statistical rules |
-| `check_wt_independent.py` | Word surprisal against an independent computation |
