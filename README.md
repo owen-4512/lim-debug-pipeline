@@ -69,9 +69,9 @@ pip install numpy==2.3.5 pandas==2.3.3 scipy==1.18.0 statsmodels==0.14.6 scikit-
 
 ## Diagnostics
 
-The report's three diagnostics (ja/zh, sum check, divisor check; methods and results in the [report](reports/lim_debug_patched_results_20261211/report/Results_en.md)) compare the main runs above (`runs/DEBUG_full`, `runs/DEBUG_paired`) with the same pipeline without E11 (V10). They refit only the target-side cases, always with `--sample paired`: the sample (paired or full) is fixed by the row list in `--reference`.
+The report's three diagnostics (ja/zh, sum check, divisor check; methods and results in the [report](reports/lim_debug_patched_results_20261211/report/Results_en.md)) compare the main runs above (`runs/DEBUG_full`, `runs/DEBUG_paired`) with a control condition: the same pipeline without patch E11. In commands, scripts and tables the control is labelled `V10` and the pipeline `V11`. They refit only the target-side cases, always with `--sample paired`: the sample (paired or full) is fixed by the row list in `--reference`.
 
-1. V10: the code without E11, its features (step 1 with this code) and its two main runs. Its paired sample is matched directly against the published TSVs:
+1. Control (`V10`): the code without E11, its features (step 1 with this code) and its two main runs. Its paired sample is matched directly against the published TSVs:
 
    ```bash
    mkdir -p v10 && cp -r src_debug v10/ && (cd v10 && patch -R -p1 < ../patches/extraction_v10_to_v11_E11.diff)
@@ -82,7 +82,7 @@ The report's three diagnostics (ja/zh, sum check, divisor check; methods and res
    done
    ```
 
-   The V10 runs behind the report were made with the notebook of the previous package (2026-12-07). It differs from `src_debug/result-analysis_debug.ipynb` only in the rule that selects the language pairs (N3); the pooled models are the same.
+   The report's two control runs come from a notebook that differs from `src_debug/result-analysis_debug.ipynb` only in the rule that selects the language pairs (N3); the pooled models are the same.
 
 2. Shared settings and the refit loop (`refit DIR "CONDITIONS" "TASKS"`):
 
@@ -136,7 +136,7 @@ The report's three diagnostics (ja/zh, sum check, divisor check; methods and res
 |---|---|
 | `src_debug/` | The pipeline: the extraction code (`nmt_attention.py` and the authors' other modules), the analysis notebook `result-analysis_debug.ipynb`, `run_notebook.py` (runs the notebook task by task) and `make_paired_reference.py` (rows of the paired sample) |
 | `notebooks/result-analysis.buggy.ipynb` | Comparison version (AUTHOR): the authors' analysis with execution patches only (step 3 above) |
-| `checks/` | Acceptance checks of features and results against those behind the report (`check_extraction.py`, `check_results.py`), comparison of runs (`compare_runs.py`), independent check of the word surprisal (`check_wt_independent.py`) |
+| `checks/` | Acceptance checks of features and results against those behind the report (`check_extraction.py`, `check_results.py`), comparison of runs (`compare_runs.py`) |
 | `diagnostics/` | The diagnostics after the main runs: ja/zh diagnostic, sum check, divisor check (see [Diagnostics](#diagnostics)) |
 | `tools/build_notebooks.py` | Generates both notebooks and their diffs from the authors' notebook |
 | `author/` | The authors' code and published data, from [their repository](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT): `data/translog.json` and the feature tables in `reference/` (`attention-norm/` in their repository); their code is under the MIT license, the data under CC BY-NC-SA 4.0 (see [License](#license)). Hashes in `author/DATA_SHA256SUMS` |
