@@ -26,7 +26,7 @@ notebook 补丁由 `tools/build_notebooks.py` 生成：每处替换都必须恰�
 | `patches/notebook_{buggy,debug}.diff` | 两个 notebook 相对作者原 notebook 的改动 |
 | `src_debug/run_notebook.py` | 按依赖顺序执行 notebook 单元：CV 模式执行单个任务，summary 模式做汇总 |
 | `checks/check_extraction.py`、`checks/check_results.py` | 验收：特征和结果与报告所用的对比 |
-| `checks/compare_runs.py` | 有 bug 与无 bug 对比、EOS 敏感性、与独立实现 `lim_final.py` 交叉核验 |
+| `checks/compare_runs.py` | 有 bug 与无 bug 对比、EOS 敏感性、与 `lim_final.py` 交叉核验；`lim_final.py` 是为本项目另写的一套修正后分析的独立实现（不在本仓库中，其运行结果保存在本地） |
 | `tests/` | 本地测试（见第 5 节） |
 | `mogon/` | Slurm 作业与运行手册（`mogon/RUNBOOK.zh.md`） |
 
@@ -156,12 +156,12 @@ WT 解码（论文公式 5；Pimentel & Meister, 2024, *How to Compute the Proba
 **环境：**
 
 - notebook 需要 pandas 2.x：它依赖 Series 的位置访问 `x[0]`，以及 `astype(str)` 把 NaN 变成 `'nan'`。`src_debug/run_notebook.py` 遇到 pandas ≥ 3 会拒绝运行。
-- 在 Mogon 上，`mogon/setup_env.sh` 只把 pandas 2.3.3 装进 `python-deps/`。numpy、scipy、statsmodels、scikit-learn、wordfreq 沿用 `lim_final` 的版本。
+- 在 Mogon 上，`mogon/setup_env.sh` 只把 pandas 2.3.3 装进 `python-deps/`。numpy、scipy、statsmodels、scikit-learn、wordfreq 是运行 `lim_final` 的环境中已有的版本。
 - 每个 run 的 `run_manifest.json` 记录输入哈希和包版本。同一 run 的 240 个任务必须一致，否则报错。
 
 **Mogon 上的验收：** `mogon/submit.sh` 用真实模型提取特征并运行完整的交叉验证，再与报告所用的运行核对特征和结果。通过的标志是 `runs/ACCEPTED`。
 
-**本地已通过的验证：**
+**本地已通过的验证**（`test_notebook_prep.py` 和 `test_notebook_scoring.py` 与 `lim_final` 的一次运行对比，因此仅靠本仓库无法运行）：
 
 | 测试 | 内容 | 结果 |
 |---|---|---|
