@@ -2,7 +2,7 @@
 
 <p align="right"><kbd><b>English</b></kbd> <a href="README.zh.md"><kbd>中文</kbd></a></p>
 
-The feature tables the authors published (`attention-norm/` in [their repository](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT)), byte-identical (hashes in `../DATA_SHA256SUMS`). The authors' version of the analysis (AUTHOR) runs on them, and their rows define the paired sample (`src_debug/make_paired_reference.py`).
+The feature tables the authors published (`attention-norm/` in [their repository](https://github.com/ZhengWeiLim/pred-trans-difficulty-NMT)), byte-identical (hashes in `../DATA_SHA256SUMS`). Licensed under CC BY-NC-SA 4.0, not MIT, see [DATA_LICENSE.md](../../DATA_LICENSE.md). The authors' version of the analysis (AUTHOR) runs on them, and their rows define the paired sample (`src_debug/make_paired_reference.py`).
 
 | File | Unit (source, target) | Rows |
 |---|---|---|
