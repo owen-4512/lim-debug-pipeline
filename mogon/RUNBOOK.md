@@ -4,6 +4,8 @@
 
 `mogon/submit.sh` runs the whole debug pipeline: extraction of all sessions, cross-validation of DEBUG/paired and DEBUG/full, summary, and an acceptance check against the runs behind the report. Outputs are not in this repository. Section 4 covers the diagnostics.
 
+These scripts record how the runs behind the report were made and checked on Mogon. Besides the variables below, they rely on inputs and runs that are not in this repository: the frozen inputs of the earlier runs (`$LIM_ROOT/first_batch_20261128_232542`) and the model check of the V08 run (`$LIM_ROOT/b3_v08_wnb2bu2g/code/workflow.py`, called by `extract.sbatch`; both set in `common.sh`), the Python packages of the `lim_final` run (`LIM_FINAL_DEPS`, `setup_env.sh`), and the finished runs in the table below. They do not run elsewhere as they are. For an independent replication, use the commands in the [README](../README.md).
+
 Two names appear in paths and scripts: **V11** are the debug features, **V10** the same features without E11.
 
 ## 0. Prerequisites on Mogon
