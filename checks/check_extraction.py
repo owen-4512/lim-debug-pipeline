@@ -4,7 +4,7 @@ Reference: V11, the features behind the reported DEBUG results (2026-12-10). The
 steps (all sessions, then the zh/ja targets again with E11); src_debug does it in one.
 Required, per grain: the same rows in the same order (all ten identity columns), the same labels and
 position quantiles, and every model feature equal up to rtol 1e-5 / atol 1e-6. Whether the files are
-byte-identical is reported; on the same cluster they were in the earlier re-extraction (V10 vs V09).
+byte-identical is reported; in the acceptance run on Mogon they were.
 
 Usage: python checks/check_extraction.py FEATURES_DIR REFERENCE_DIR OUT_JSON
 """
