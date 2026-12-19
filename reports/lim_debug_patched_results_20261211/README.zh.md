@@ -34,3 +34,7 @@ AUTHOR 使用作者的特征（在 `lim_debug_patched_20261207` 中运行）；D
 - 含有单个 CRITT 会话逐行数据的文件：逐行输入（`inputs/`）、`POS_unmatched_*.tsv` 和 `POS_table_read_audit.tsv`。
 - 生成报告的脚本。它们需要完整的运行结果，而这些结果也不在仓库里。
 - 报告中提到的 2026-12-09 版报告（V10）。
+
+## 许可
+
+报告及其中的表和图由 CRITT TPR-DB 的数据算出，采用 CC BY-NC-SA 4.0，而不是 MIT；见 [DATA_LICENSE.zh.md](../../DATA_LICENSE.zh.md)。
